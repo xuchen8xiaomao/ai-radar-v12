@@ -26,9 +26,28 @@ MAX_DESCRIPTION = 1200
 
 
 class TextOnly(HTMLParser):
+    # Block elements need a separator; inline elements must not introduce one.
+    BLOCK_TAGS = {
+        "address", "article", "blockquote", "br", "dd", "div", "dl", "dt",
+        "h1", "h2", "h3", "h4", "h5", "h6", "li", "ol", "p", "pre",
+        "section", "table", "td", "th", "tr", "ul",
+    }
+
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.parts = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag.lower() in self.BLOCK_TAGS:
+            self.parts.append(" ")
+
+    def handle_endtag(self, tag):
+        if tag.lower() in self.BLOCK_TAGS:
+            self.parts.append(" ")
+
+    def handle_startendtag(self, tag, attrs):
+        if tag.lower() in self.BLOCK_TAGS:
+            self.parts.append(" ")
 
     def handle_data(self, value):
         self.parts.append(value)
@@ -39,17 +58,18 @@ def text_only(raw):
     parser = TextOnly()
     parser.feed(raw or "")
     parser.close()
-    return re.sub(r"\\s+", " ", unescape(" ".join(parser.parts))).strip()
+    # Join adjacent inline text nodes exactly as authored, then normalize the
+    # actual whitespace. A literal backslash-s pattern would not normalize it.
+    return re.sub(r"\\s+", " ", unescape("".join(parser.parts))).strip()
 
 
 def element_text(node):
     """Extract text from plain, escaped-HTML, or nested XHTML/XML feed elements."""
     if node is None:
         return ""
-    # Atom XHTML and some RSS extensions contain child elements rather than a
-    # single text node. itertext() retains their visible text; text_only() also
-    # handles feeds that put HTML markup inside CDATA or escaped text.
-    raw = " ".join(part for part in node.itertext() if part and part.strip())
+    # Do not inject spaces between every XML text node: inline HTML tags split
+    # words into adjacent nodes. text_only() inserts separators for block tags.
+    raw = "".join(node.itertext())
     return text_only(raw)
 
 
