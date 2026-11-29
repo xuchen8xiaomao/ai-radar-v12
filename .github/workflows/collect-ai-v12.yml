@@ -1,5 +1,6 @@
 name: Collect AI Radar V1.2 (staging)
 on:
+  pull_request:
   workflow_dispatch:
     inputs:
       dry_run:
