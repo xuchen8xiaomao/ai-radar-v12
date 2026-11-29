@@ -2,3 +2,16 @@
 @media(max-width:1180px){.workspace-grid{grid-template-columns:minmax(0,1fr) 270px}.filter-area{grid-template-columns:minmax(160px,1fr) 120px 130px 110px}.page-content{padding-right:22px;padding-left:22px}}
 @media(max-width:980px){.app-shell{grid-template-columns:190px minmax(0,1fr)}.workspace-grid{grid-template-columns:1fr}.right-column{grid-template-columns:repeat(2,minmax(0,1fr))}.workflow-note{grid-column:1/-1}.filter-area{grid-template-columns:minmax(180px,1fr) 1fr 1fr}.search-box{grid-column:1/-1}.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:680px){.app-shell{display:block}.sidebar{position:relative;width:auto;height:auto;padding:13px 15px}.brand{padding:0}.sidebar .nav-label,.sidebar-focus,.sidebar-bottom{display:none}.main-nav{display:flex;gap:5px;margin-top:13px;overflow-x:auto}.nav-item{height:35px;flex:0 0 auto;padding:0 10px;font-size:10px}.nav-icon{display:none}.nav-count{margin-left:2px}.topbar{height:49px;padding:0 15px}.page-content{padding:21px 13px 35px}.page-heading{align-items:flex-start}.page-heading h1{font-size:23px}.heading-date{display:none}.stats-grid{gap:7px}.stat-card{padding:11px}.stat-value{font-size:23px}.filter-area{grid-template-columns:1fr 1fr;padding:12px}.search-box{grid-column:1/-1}.topic-chips{padding:3px 12px 12px}.topic-chip{font-size:8px}.feed-toolbar{align-items:flex-start;padding:11px 12px}.feed-toolbar>div{gap:8px;flex-wrap:wrap;justify-content:flex-end}.article-card{grid-template-columns:1fr;padding:14px 12px}.article-actions{justify-content:space-between;align-items:center}.scores{margin-left:auto}.article-meta{gap:8px}.right-column{grid-template-columns:1fr}.workflow-note{grid-column:auto}.detail-drawer{padding:21px}.public-label{font-size:9px}}
+
+.live-page { max-width: 1120px; }
+.filter-area.live-filters { grid-template-columns: minmax(0, 1fr) minmax(100px, 150px); }
+.live-filters .search-box { grid-column: auto; }
+.article-heading { margin: 0; overflow-wrap: anywhere; }
+a.article-title { text-decoration: none; }
+a.article-title:hover, a.article-title:focus-visible { text-decoration: underline; }
+.live-page .article-card { grid-template-columns: minmax(0, 1fr) auto; }
+.live-page .article-summary { font-size: 13px; }
+.live-page .article-title { font-size: 16px; }
+.live-page .article-meta { font-size: 11px; }
+.live-filters input, .live-filters select { font-size: 13px; }
+.search-box:focus-within, .live-filters select:focus-visible { outline: 2px solid #78b8ff; }

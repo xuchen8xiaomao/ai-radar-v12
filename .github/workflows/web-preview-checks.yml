@@ -1,0 +1,27 @@
+name: V1.2 web preview checks
+
+on:
+  pull_request:
+    paths:
+      - 'ai-radar-v12-engineering-starter/apps/web/**'
+      - '.github/workflows/web-preview-checks.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: ai-radar-v12-engineering-starter/apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: node --test test/articles.test.js
+      - run: npm run build
+      - run: test -f dist/_routes.json

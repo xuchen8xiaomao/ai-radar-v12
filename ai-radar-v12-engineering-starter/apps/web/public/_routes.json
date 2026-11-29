@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "include": ["/api/v1/articles", "/api/v1/articles/"],
+  "exclude": []
+}
