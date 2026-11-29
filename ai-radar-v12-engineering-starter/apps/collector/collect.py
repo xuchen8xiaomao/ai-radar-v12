@@ -60,7 +60,7 @@ def text_only(raw):
     parser.close()
     # Join adjacent inline text nodes exactly as authored, then normalize the
     # actual whitespace. A literal backslash-s pattern would not normalize it.
-    return re.sub(r"\\s+", " ", unescape("".join(parser.parts))).strip()
+    return re.sub(r"\s+", " ", unescape("".join(parser.parts))).strip()
 
 
 def element_text(node):
