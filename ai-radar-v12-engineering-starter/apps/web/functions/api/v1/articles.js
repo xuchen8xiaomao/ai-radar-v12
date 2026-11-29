@@ -3,16 +3,17 @@ const headers = { 'content-type': 'application/json; charset=utf-8', 'cache-cont
 
 export async function onRequestGet({ env }) {
   try {
-    const upstream = await env.PREVIEW_API.fetch(previewApiOrigin + '/api/v1/articles?limit=50', {
+    const request = new Request(previewApiOrigin + '/api/v1/articles?limit=50', {
       headers: { accept: 'application/json' },
-      redirect: 'error',
-      signal: AbortSignal.timeout(8000),
+      redirect: 'manual',
     });
+    const upstream = await env.PREVIEW_API.fetch(request);
     if (upstream.ok && upstream.headers.get('content-type')?.includes('application/json')) {
       return new Response(upstream.body, { headers });
     }
-  } catch {
-    // Report a temporary upstream failure without exposing upstream details.
+    console.warn('Staging articles returned an unexpected response', upstream.status);
+  } catch (error) {
+    console.error('Staging articles service call failed', error);
   }
   return new Response('{"error":"articles_unavailable"}', { status: 502, headers });
 }
