@@ -19,10 +19,14 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
+from arxiv_research import merge_articles, paper_metadata
+
 ROOT = Path(__file__).resolve().parent
 USER_AGENT = "AIRadarResearch/1.2 (+RSS metadata; respectful rate)"
 MAX_PER_SOURCE = 15
 MAX_DESCRIPTION = 1200
+MAX_INGEST_ARTICLES = 100
+MAX_INGEST_BYTES = 250_000
 
 
 class TextOnly(HTMLParser):
@@ -109,6 +113,11 @@ def safe_link(raw):
         return ""
 
 
+def ingest_text(value, limit):
+    """Trim to the Worker's JavaScript string length limit."""
+    return value.encode("utf-16-le")[:limit * 2].decode("utf-16-le", errors="ignore")
+
+
 def parse_feed(data, source):
     root = ET.fromstring(data)
     ns = "{http://www.w3.org/2005/Atom}"
@@ -125,6 +134,9 @@ def parse_feed(data, source):
                 "summary": get_text(item, [ns + "summary", ns + "content"]),
                 "url": link,
                 "published_at": get_text(item, [ns + "published", ns + "updated"]),
+                "guid": get_text(item, [ns + "id"]),
+                "categories": [node.get("term") for node in item.findall(ns + "category") if node.get("term")],
+                "announce_type": "",
             })
     else:
         for item in root.findall("./channel/item"):
@@ -139,24 +151,39 @@ def parse_feed(data, source):
                     "pubDate",
                     "{http://purl.org/dc/elements/1.1/}date",
                 ]),
+                "guid": get_text(item, ["guid"]),
+                "categories": [value for node in item.findall("category") if (value := element_text(node))],
+                "announce_type": get_text(item, ["{*}announce_type"]),
             })
     cleaned = []
     seen = set()
+    is_arxiv = "arxiv_category" in source
     for item in items:
         url = safe_link(item["url"])
-        title = text_only(item["title"])[:500]
+        title = ingest_text(text_only(item["title"]), 500)
         published_at = iso_date(item["published_at"])
-        if not url or not title or not published_at or url in seen:
+        if not url or len(url.encode("utf-16-le")) > 4096 or not title or not published_at:
             continue
-        seen.add(url)
-        cleaned.append({
+        if not is_arxiv:
+            if url in seen:
+                continue
+            seen.add(url)
+        article = {
             "source_id": source["id"],
             "title": title,
-            "summary": item["summary"][:MAX_DESCRIPTION],
+            "summary": ingest_text(item["summary"], MAX_DESCRIPTION),
             "url": url,
             "language": source["language"],
             "published_at": published_at,
-        })
+        }
+        if is_arxiv:
+            research = paper_metadata(item, source, url)
+            if research is None:
+                continue
+            article["url"] = "https://arxiv.org/abs/" + research["arxiv_id"]
+            article["summary"] = ingest_text(research["abstract"], MAX_DESCRIPTION)
+            article["research"] = research
+        cleaned.append(article)
         if len(cleaned) >= MAX_PER_SOURCE:
             break
     return cleaned
@@ -169,6 +196,30 @@ def fetch(source):
     })
     with urllib.request.urlopen(req, timeout=18) as r:
         return parse_feed(r.read(3_000_000), source)
+
+
+def ingest_batches(sources, articles):
+    """Yield JSON bodies within the existing ingest count and byte limits."""
+    if len(sources) > 25:
+        raise ValueError("Ingest supports at most 25 sources")
+    sources_json = json.dumps(sources, ensure_ascii=False, separators=(",", ":")).encode()
+    prefix = b'{"sources":' + sources_json + b',"articles":['
+    suffix = b']}'
+    overhead = len(prefix) + len(suffix)
+    batch = []
+    size = overhead
+    for article in articles:
+        encoded = json.dumps(article, ensure_ascii=False, separators=(",", ":")).encode()
+        if overhead + len(encoded) > MAX_INGEST_BYTES:
+            raise ValueError("Article exceeds the ingest body limit")
+        if len(batch) == MAX_INGEST_ARTICLES or size + len(encoded) + bool(batch) > MAX_INGEST_BYTES:
+            yield prefix + b",".join(batch) + suffix
+            batch = []
+            size = overhead
+        size += len(encoded) + bool(batch)
+        batch.append(encoded)
+    if batch:
+        yield prefix + b",".join(batch) + suffix
 
 
 def main():
@@ -190,9 +241,19 @@ def main():
             print(f"OK {source['id']}: {len(items)} articles")
         except (urllib.error.URLError, ET.ParseError, ValueError, TimeoutError, OSError) as exc:
             print(f"WARN {source['id']}: {type(exc).__name__}: {exc}", file=sys.stderr)
-    unique = {a["url"]: a for a in articles}
-    payload = {"sources": successful, "articles": list(unique.values())}
-    Path(args.output).write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    unique, papers = merge_articles(articles)
+    ingest_sources = [
+        {key: source[key] for key in ("id", "name", "feed_url", "language")}
+        for source in successful
+    ]
+    payload = {"sources": ingest_sources, "articles": unique}
+    output = Path(args.output)
+    output.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    research_output = output.with_name(output.stem + ".research.json")
+    research_output.write_text(
+        json.dumps({"schema_version": 1, "papers": papers}, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
     print(f"Collected {len(payload['articles'])} unique articles; {len(successful)}/{len(sources)} sources succeeded.")
     if not payload["articles"]:
         raise SystemExit("No valid articles collected; refusing empty upload.")
@@ -201,11 +262,12 @@ def main():
         token = os.getenv("AI_RADAR_INGEST_TOKEN", "")
         if not base.startswith("https://") or not token:
             raise SystemExit("AI_RADAR_API_URL (https) and AI_RADAR_INGEST_TOKEN are required for --send")
-        req = urllib.request.Request(base + "/api/v1/internal/ingest", data=json.dumps(payload).encode(), headers={
-            "Content-Type": "application/json", "Authorization": "Bearer " + token, "User-Agent": USER_AGENT,
-        }, method="POST")
-        with urllib.request.urlopen(req, timeout=45) as response:
-            print("Ingest response:", response.read().decode()[:1000])
+        for batch in ingest_batches(ingest_sources, unique):
+            req = urllib.request.Request(base + "/api/v1/internal/ingest", data=batch, headers={
+                "Content-Type": "application/json", "Authorization": "Bearer " + token, "User-Agent": USER_AGENT,
+            }, method="POST")
+            with urllib.request.urlopen(req, timeout=45) as response:
+                print("Ingest response:", response.read().decode()[:1000])
     else:
         print("Dry-run only; no database writes. Use --send after configuring secrets.")
 

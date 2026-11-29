@@ -21,9 +21,42 @@
     "enabled": true
   },
   {
+    "id": "arxiv-cs-cv",
+    "name": "arXiv cs.CV",
+    "feed_url": "https://rss.arxiv.org/rss/cs.CV",
+    "arxiv_category": "cs.CV",
+    "language": "en",
+    "enabled": true
+  },
+  {
+    "id": "arxiv-cs-ro",
+    "name": "arXiv cs.RO",
+    "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+    "arxiv_category": "cs.RO",
+    "language": "en",
+    "enabled": true
+  },
+  {
+    "id": "arxiv-cs-lg",
+    "name": "arXiv cs.LG",
+    "feed_url": "https://rss.arxiv.org/rss/cs.LG",
+    "arxiv_category": "cs.LG",
+    "language": "en",
+    "enabled": true
+  },
+  {
     "id": "arxiv-cs-ai",
     "name": "arXiv cs.AI",
     "feed_url": "https://rss.arxiv.org/rss/cs.AI",
+    "arxiv_category": "cs.AI",
+    "language": "en",
+    "enabled": true
+  },
+  {
+    "id": "arxiv-cs-cl",
+    "name": "arXiv cs.CL",
+    "feed_url": "https://rss.arxiv.org/rss/cs.CL",
+    "arxiv_category": "cs.CL",
     "language": "en",
     "enabled": true
   }
