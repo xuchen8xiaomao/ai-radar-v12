@@ -1,9 +1,9 @@
 export const previewApiOrigin = 'https://ai-radar-v12-preview-api.xuchen8xiaomao.workers.dev';
 const headers = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
 
-export async function onRequestGet() {
+export async function onRequestGet({ env }) {
   try {
-    const upstream = await fetch(previewApiOrigin + '/api/v1/articles?limit=50', {
+    const upstream = await env.PREVIEW_API.fetch(previewApiOrigin + '/api/v1/articles?limit=50', {
       headers: { accept: 'application/json' },
       redirect: 'error',
       signal: AbortSignal.timeout(8000),
