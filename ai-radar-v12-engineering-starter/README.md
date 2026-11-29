@@ -5,7 +5,7 @@
 This is an isolated V1.2 development workspace. It does not modify the existing V1 production website, GitHub repository, or Cloudflare deployment.
 
 ## Project layout
-- `apps/web`: React + TypeScript + Vite homepage; interactive sample-data UI.
+- `apps/web`: React, TypeScript and Vite homepage for published staging articles.
 - `apps/api`: Cloudflare Worker read-only API scaffold; write routes remain disabled.
 - `db/migrations`: draft D1 schema migrations; not applied to production.
 - `docs/architecture-overview.md`: architecture, component and data-flow diagrams, with implementation status.
@@ -30,7 +30,15 @@ npm run build
 npm run preview
 ```
 
-The page currently uses clearly labelled demo data. It does not connect to production APIs or D1.
+The homepage reads the latest 50 published articles from the staging Worker. Local Vite dev and preview servers proxy the same read endpoint. The feed supports search, a language filter, and session-only favorites. Article titles link to the original sources.
+
+## Deploy the read-only V1.2 preview
+
+Use a separate Cloudflare Pages Git project for this repository. Set the project root to `ai-radar-v12-engineering-starter/apps/web`, the build command to `npm run build`, the build output directory to `dist`, and `NODE_VERSION` to `22`. Use a branch preview to test the change before merging.
+
+The `functions/api/v1/articles.js` Pages Function serves an upfront fixed staging read endpoint via `GET /api/v1/articles`. This route requires no secrets or D1 binding. Publish through Pages Git integration or Wrangler so that the separate `functions` directory is included in the deployment.
+
+Open the resulting preview URL and search for `Astra`. Verify that the staged article appears and its title opens the original OpenAI post. The preview URL's `/api/v1/articles` should return JSON containing the same article.
 
 ## Release policy
 - Keep current V1 production unchanged until V1.2 acceptance.
