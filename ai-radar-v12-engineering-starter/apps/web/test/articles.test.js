@@ -6,10 +6,10 @@ test('returns the approved feed from the fixed staging read endpoint', async con
   const payload = { items: [{ id: 'sample', title: 'Astra' }] };
   const upstream = context.mock.fn(async () => Response.json(payload));
   const result = await onRequestGet({ env: { PREVIEW_API: { fetch: upstream } } });
-  const [url, options] = upstream.mock.calls[0].arguments;
-  assert.equal(url, previewApiOrigin + '/api/v1/articles?limit=50');
-  assert.equal(options.method ?? 'GET', 'GET');
-  assert.equal(options.redirect, 'error');
+  const [request] = upstream.mock.calls[0].arguments;
+  assert.equal(request.url, previewApiOrigin + '/api/v1/articles?limit=50');
+  assert.equal(request.method, 'GET');
+  assert.equal(request.redirect, 'manual');
   assert.equal(result.headers.get('cache-control'), 'no-store');
   assert.deepEqual(await result.json(), payload);
 });
