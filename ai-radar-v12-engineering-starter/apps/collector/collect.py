@@ -24,24 +24,44 @@ USER_AGENT = "AIRadarResearch/1.2 (+RSS metadata; respectful rate)"
 MAX_PER_SOURCE = 15
 MAX_DESCRIPTION = 1200
 
+
 class TextOnly(HTMLParser):
     def __init__(self):
-        super().__init__()
+        super().__init__(convert_charrefs=True)
         self.parts = []
+
     def handle_data(self, value):
         self.parts.append(value)
 
+
 def text_only(raw):
-    p = TextOnly()
-    p.feed(raw or "")
-    return re.sub(r"\s+", " ", unescape(" ".join(p.parts))).strip()
+    """Strip HTML markup while retaining readable text and normalized spacing."""
+    parser = TextOnly()
+    parser.feed(raw or "")
+    parser.close()
+    return re.sub(r"\\s+", " ", unescape(" ".join(parser.parts))).strip()
+
+
+def element_text(node):
+    """Extract text from plain, escaped-HTML, or nested XHTML/XML feed elements."""
+    if node is None:
+        return ""
+    # Atom XHTML and some RSS extensions contain child elements rather than a
+    # single text node. itertext() retains their visible text; text_only() also
+    # handles feeds that put HTML markup inside CDATA or escaped text.
+    raw = " ".join(part for part in node.itertext() if part and part.strip())
+    return text_only(raw)
+
 
 def get_text(el, tags):
+    """Return the first non-empty text value from a list of qualified element names."""
     for tag in tags:
         node = el.find(tag)
-        if node is not None and node.text and node.text.strip():
-            return node.text.strip()
+        value = element_text(node)
+        if value:
+            return value
     return ""
+
 
 def iso_date(raw):
     raw = (raw or "").strip()
@@ -58,6 +78,7 @@ def iso_date(raw):
         dt = dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 
+
 def safe_link(raw):
     try:
         u = urllib.parse.urlsplit(raw.strip())
@@ -66,6 +87,7 @@ def safe_link(raw):
         return urllib.parse.urlunsplit((u.scheme, u.netloc, u.path, u.query, ""))
     except ValueError:
         return ""
+
 
 def parse_feed(data, source):
     root = ET.fromstring(data)
@@ -79,18 +101,24 @@ def parse_feed(data, source):
                     link = link_node.attrib.get("href", "")
                     break
             items.append({
-                "title": get_text(item, [ns+"title"]),
-                "summary": get_text(item, [ns+"summary", ns+"content"]),
+                "title": get_text(item, [ns + "title"]),
+                "summary": get_text(item, [ns + "summary", ns + "content"]),
                 "url": link,
-                "published_at": get_text(item, [ns+"published", ns+"updated"]),
+                "published_at": get_text(item, [ns + "published", ns + "updated"]),
             })
     else:
         for item in root.findall("./channel/item"):
             items.append({
                 "title": get_text(item, ["title"]),
-                "summary": get_text(item, ["description", "{http://purl.org/rss/1.0/modules/content/}encoded"]),
+                "summary": get_text(item, [
+                    "description",
+                    "{http://purl.org/rss/1.0/modules/content/}encoded",
+                ]),
                 "url": get_text(item, ["link"]),
-                "published_at": get_text(item, ["pubDate", "{http://purl.org/dc/elements/1.1/}date"]),
+                "published_at": get_text(item, [
+                    "pubDate",
+                    "{http://purl.org/dc/elements/1.1/}date",
+                ]),
             })
     cleaned = []
     seen = set()
@@ -104,7 +132,7 @@ def parse_feed(data, source):
         cleaned.append({
             "source_id": source["id"],
             "title": title,
-            "summary": text_only(item["summary"])[:MAX_DESCRIPTION],
+            "summary": item["summary"][:MAX_DESCRIPTION],
             "url": url,
             "language": source["language"],
             "published_at": published_at,
@@ -113,10 +141,15 @@ def parse_feed(data, source):
             break
     return cleaned
 
+
 def fetch(source):
-    req = urllib.request.Request(source["feed_url"], headers={"User-Agent": USER_AGENT, "Accept": "application/rss+xml,application/atom+xml,application/xml,text/xml"})
+    req = urllib.request.Request(source["feed_url"], headers={
+        "User-Agent": USER_AGENT,
+        "Accept": "application/rss+xml,application/atom+xml,application/xml,text/xml",
+    })
     with urllib.request.urlopen(req, timeout=18) as r:
         return parse_feed(r.read(3_000_000), source)
+
 
 def main():
     p = argparse.ArgumentParser()
@@ -155,6 +188,7 @@ def main():
             print("Ingest response:", response.read().decode()[:1000])
     else:
         print("Dry-run only; no database writes. Use --send after configuring secrets.")
+
 
 if __name__ == "__main__":
     main()
