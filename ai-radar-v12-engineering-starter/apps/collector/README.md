@@ -1,16 +1,36 @@
-# AI Radar V1.2 — RSS collection MVP
+# AI Radar V1.2 — RSS collection
 
 This is a **staging-only** collection pipeline. It uses free, publicly accessible RSS/Atom article metadata. It does not crawl full articles, assign credible heat/importance scores, or auto-publish anything.
 
 ## Included files
 
-- `sources.json`: initial four candidate RSS feeds (OpenAI, Google DeepMind, Hugging Face, arXiv cs.AI). Some may change or block access; check the first run's warnings and update sources accordingly.
+- `sources.json` configures OpenAI, Google DeepMind, Hugging Face and the five arXiv RSS feeds `cs.CV`, `cs.RO`, `cs.LG`, `cs.AI` and `cs.CL`.
 - `collect.py`: Python standard-library RSS/Atom collector; dry-run by default.
+- `arxiv_research.py` extracts RSS research metadata, merges arXiv records and applies topic keywords.
 - `/.github/workflows/collect-ai-v12.yml`: GitHub Action at the **repository root**, manually runnable and scheduled every six hours in UTC.
+
+## arXiv metadata and research triage
+
+The collector reads up to 15 valid entries per feed per run. arXiv feeds cover daily announcements, including cross-listings and replacements. They can be empty on weekends or holidays. A failed feed is logged and the other feeds continue. See the [arXiv RSS specification](https://info.arxiv.org/help/rss_specifications.html).
+
+Each paper is keyed by its versionless arXiv ID. Its canonical `https://arxiv.org/abs/<id>` URL is used for ingest and across runs. When the same paper is collected multiple times in a run, the newest explicit version wins, followed by a copy with an abstract and then configuration order. The existing `arxiv-cs-ai` source ID is retained. Earlier D1 rows with the same canonical URL are already covered by the Worker's URL hash and unique constraint. Earlier rows with URL aliases or version suffixes may coexist until a separately reviewed cleanup. The current insert-only ingest also keeps previously stored summaries and source IDs on retries or replacements.
+
+The run writes two JSON files.
+
+- `collector-output.json` contains the existing ingest source and article fields. For arXiv, `summary` contains up to 1,200 UTF-16 code units of the author abstract, and `published_at` is the feed announcement date. Uploads are split at the Worker limits of 100 articles and 250,000 bytes per request. A failed upload stops subsequent batches. A retry safely replays committed batches by URL.
+- `collector-output.research.json` uses `schema_version: 1`. Join its `papers` to articles by `url`. Each paper includes `arxiv_id`, `version` (nullable), `title`, `announcement_at`, the normalized RSS author `abstract`, the union of RSS `categories`, and `sources` with the original URLs, GUIDs, feed categories, declared categories and announcement types from this run. For a custom `--output`, the research file uses the same directory and basename with a `.research.json` suffix.
+
+`relevance.method` identifies the keyword-rule version. `relevance.matches` records candidate topic labels and the matched terms from the title and author abstract. Empty matches leave the paper eligible for ingest. Topic rules can miss synonyms or match incidental mentions and should be reviewed before assigning topics or tracks. A future summarizer can consume the research JSON and use the author abstract as its input. Event-level `scores`, `event_topics.relevance` and `event_tracks` remain under the existing review model. The research JSON is an Actions artifact with seven-day retention. Long-term storage of provenance or generated analysis would require a separately reviewed schema or storage decision.
 
 ## Safe first test
 
-After the PR is merged, visit **GitHub → Actions → Collect AI Radar V1.2 (staging) → Run workflow**. Leave `dry_run = true`. The workflow uploads `collector-output.json` as an Actions artifact; it does not write to D1. Check the collector log for RSS failures before enabling ingestion.
+Pull requests run offline tests without fetching feeds or accessing ingest credentials. To run the same tests locally from the repository root:
+
+```sh
+python -m unittest discover -s ai-radar-v12-engineering-starter/apps/collector -p 'test_*.py'
+```
+
+For a live dry run after merge, visit **GitHub → Actions → Collect AI Radar V1.2 (staging) → Run workflow** and leave `dry_run = true`. Inspect both files in the Actions artifact and check the log for RSS failures before enabling ingestion.
 
 ## Enabling ingestion later — only after validating first run
 
