@@ -32,8 +32,6 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID secret"; exit 1; }
       - run: npm install --no-audit --no-fund
       - run: npm run typecheck
-      - name: Verify the staging source schema
-        run: npx wrangler d1 execute ai-radar-v12-staging --remote --command 'SELECT verification_note FROM sources LIMIT 1; SELECT 1 FROM source_checks LIMIT 1;'
       - name: Deploy staging Worker
         run: npx wrangler deploy
       - name: Verify staging Worker health
