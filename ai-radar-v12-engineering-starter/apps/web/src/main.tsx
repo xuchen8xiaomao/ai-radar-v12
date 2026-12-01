@@ -14,6 +14,22 @@ type Article = {
 
 type Feed = { status: 'loading' | 'error' } | { status: 'ready'; articles: Article[] };
 
+type Source = {
+  id: string;
+  name: string;
+  enabled: number;
+  verification_note: string | null;
+  last_checked_at: string | null;
+  last_status: 'success' | 'failure' | null;
+  last_article_count: number | null;
+  last_error_code: string | null;
+  last_success_at: string | null;
+};
+
+const checkErrors: Record<string, string> = {
+  empty_feed: '没有有效文章', invalid_feed: '订阅格式不可解析', fetch_failed: '请求失败',
+};
+
 const sourceNames = new Map([
   ['openai-news', 'OpenAI News'],
   ['deepmind-blog', 'Google DeepMind'],
@@ -39,13 +55,13 @@ function isArticle(value: unknown): value is Article {
   }
 }
 
-function ArticleCard({ article, saved, onSave }: { article: Article; saved: boolean; onSave: () => void }) {
+function ArticleCard({ article, source, saved, onSave }: { article: Article; source: string; saved: boolean; onSave: () => void }) {
   return <article className="article-card">
     <div className="article-main">
       <h3 className="article-heading"><a className="article-title" href={article.url} target="_blank" rel="noopener noreferrer">{article.title}</a></h3>
       <p className="article-summary">{article.summary || '原始信息源未提供摘要。'}</p>
       <div className="article-meta">
-        <span>{sourceName(article.source_id)}</span>
+        <span>{source}</span>
         {article.language && <span>{article.language === 'zh' ? '中文' : article.language.toUpperCase()}</span>}
         <time dateTime={article.published_at}>{dateFormat.format(new Date(article.published_at))}</time>
       </div>
@@ -58,6 +74,8 @@ function App() {
   const [feed, setFeed] = useState<Feed>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [sources, setSources] = useState<{status: 'loading' | 'error'} | {status: 'ready'; items: Source[]}>({ status: 'loading' });
+  const [selectedSources, setSelectedSources] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const [language, setLanguage] = useState('all');
   const [onlySaved, setOnlySaved] = useState(false);
@@ -67,7 +85,9 @@ function App() {
     const controller = new AbortController();
     async function load() {
       try {
-        const response = await fetch('/api/v1/articles', { signal: controller.signal });
+        const params = new URLSearchParams();
+        for (const id of selectedSources) params.append('source_id', id);
+        const response = await fetch('/api/v1/articles' + (params.size ? '?' + params : ''), { signal: controller.signal });
         if (!response.ok) throw new Error('Article request failed');
         const payload = await response.json();
         if (!Array.isArray(payload?.items) || !payload.items.every(isArticle)) throw new Error('Invalid article response');
@@ -80,21 +100,48 @@ function App() {
       }
     }
     void load();
+    return () => controller.abort();
+  }, [attempt, selectedSources]);
+
+  useEffect(() => {
     const refreshTimer = window.setInterval(() => setAttempt(value => value + 1), 5 * 60 * 1000);
-    return () => {
-      controller.abort();
-      window.clearInterval(refreshTimer);
-    };
+    return () => window.clearInterval(refreshTimer);
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function loadSources() {
+      try {
+        const response = await fetch('/api/v1/sources', { signal: controller.signal });
+        if (!response.ok) throw new Error('Source request failed');
+        const payload = await response.json();
+        if (!Array.isArray(payload?.items)) throw new Error('Invalid source response');
+        if (!controller.signal.aborted) setSources({ status: 'ready', items: payload.items });
+      } catch {
+        if (!controller.signal.aborted) setSources(current =>
+          current.status === 'ready' ? current : { status: 'error' });
+      }
+    }
+    void loadSources();
+    return () => controller.abort();
   }, [attempt]);
 
+  const sourceRows = sources.status === 'ready' ? sources.items : [];
+  const names = new Map(sourceRows.map(source => [source.id, source.name]));
+  const label = (id: string) => names.get(id) ?? sourceName(id);
+  const availableSources = sourceRows.filter(source => source.enabled || !source.verification_note || selectedSources.includes(source.id));
+  const changeSources = (ids: string[]) => {
+    setFeed({ status: 'loading' });
+    setSelectedSources(ids);
+  };
   const articles = feed.status === 'ready' ? feed.articles : [];
   const keyword = query.trim().toLowerCase();
   const filtered = articles.filter(article =>
     (language === 'all' || article.language === language) &&
     (!onlySaved || saved.has(article.id)) &&
-    `${article.title} ${article.summary ?? ''} ${sourceName(article.source_id)}`.toLowerCase().includes(keyword)
+    `${article.title} ${article.summary ?? ''} ${label(article.source_id)}`.toLowerCase().includes(keyword)
   );
-  const reset = () => { setQuery(''); setLanguage('all'); setOnlySaved(false); };
+  const reset = () => { setQuery(''); setLanguage('all'); setOnlySaved(false); if (selectedSources.length) changeSources([]); };
   const toggleSaved = (id: string) => setSaved(current => {
     const next = new Set(current);
     if (next.has(id)) next.delete(id);
@@ -123,17 +170,54 @@ function App() {
             <select value={language} onChange={event => setLanguage(event.target.value)} aria-label="语言筛选">
               <option value="all">全部语言</option><option value="zh">中文资讯</option><option value="en">英文资讯</option>
             </select>
+            <details className="source-filter">
+              <summary>{selectedSources.length ? `已选 ${selectedSources.length} 个来源` : '全部来源'}</summary>
+              <fieldset>
+                <legend>选择文章来源</legend>
+                {sources.status === 'loading' && <span role="status">正在加载来源…</span>}
+                {sources.status === 'error' && <span role="status">来源暂不可用</span>}
+                {sources.status === 'ready' && availableSources.length === 0 && <span>暂无可选来源</span>}
+                {availableSources.map(source => <label key={source.id}>
+                  <input type="checkbox" checked={selectedSources.includes(source.id)}
+                    onChange={() => changeSources(selectedSources.includes(source.id)
+                      ? selectedSources.filter(id => id !== source.id) : [...selectedSources, source.id])}/>
+                  {source.name}
+                </label>)}
+                <button type="button" className="secondary-button" disabled={!selectedSources.length}
+                  onClick={() => changeSources([])}>清空选择</button>
+              </fieldset>
+            </details>
           </div>
           {feed.status === 'loading' && <div className="empty-state" role="status">正在加载资讯…</div>}
           {feed.status === 'error' && <div className="empty-state"><strong role="alert">暂时无法读取资讯</strong><button className="secondary-button" onClick={() => { setFeed({ status: 'loading' }); setAttempt(value => value + 1); }}>重试</button></div>}
-          {feed.status === 'ready' && (articles.length === 0
+          {feed.status === 'ready' && (articles.length === 0 && selectedSources.length === 0
             ? <div className="empty-state" role="status"><strong>暂时还没有新资讯</strong><span>采集任务写入数据库并通过基础校验后，文章会自动显示在这里。</span></div>
             : <>
               <div className="feed-toolbar"><span role="status">符合条件 <strong>{filtered.length}</strong> 条资讯</span><div><span>{lastUpdated ? '更新于 ' + dateFormat.format(lastUpdated) : '等待首次更新'}</span><span className="sort-label">每 5 分钟自动刷新</span></div></div>
-              {filtered.length ? filtered.map(article => <ArticleCard key={article.id} article={article} saved={saved.has(article.id)} onSave={() => toggleSaved(article.id)}/>)
+              {filtered.length ? filtered.map(article => <ArticleCard key={article.id} article={article} source={label(article.source_id)} saved={saved.has(article.id)} onSave={() => toggleSaved(article.id)}/>)
                 : <div className="empty-state"><strong>{onlySaved && saved.size === 0 ? '暂无收藏' : '没有匹配的资讯'}</strong><button className="secondary-button" onClick={reset}>查看全部资讯</button></div>}
             </>)}
         </section>
+        <details className="panel source-health">
+          <summary>来源健康</summary>
+          {sources.status === 'loading' && <p role="status">正在加载来源…</p>}
+          {sources.status === 'error' && <p role="status">暂时无法读取来源健康</p>}
+          {sources.status === 'ready' && (sources.items.length ? <ul>
+            {sources.items.map(source => <li key={source.id}>
+              <strong>{source.name}</strong>
+              <span>{source.enabled
+                ? source.last_status === 'success' ? '采集成功'
+                  : source.last_status === 'failure' ? '采集失败' : '等待首次采集'
+                : '已停用'}</span>
+              {source.verification_note && <span>{source.verification_note}</span>}
+              {source.last_checked_at && <span>最近检查 {dateFormat.format(new Date(source.last_checked_at))}</span>}
+              {source.last_article_count !== null && <span>采集 {source.last_article_count} 篇</span>}
+              {source.last_error_code && <span>{checkErrors[source.last_error_code] ?? '采集失败'}</span>}
+              <span>最近成功 {source.last_success_at ? dateFormat.format(new Date(source.last_success_at)) : '暂无记录'}</span>
+              {source.last_checked_at && <a href={`/api/v1/source-checks?source_id=${encodeURIComponent(source.id)}`}>采集历史</a>}
+            </li>)}
+          </ul> : <p>暂无来源记录</p>)}
+        </details>
       </div>
     </main>
   </div>;
