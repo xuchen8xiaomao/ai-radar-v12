@@ -1,6 +1,7 @@
 name: Deploy AI Radar V1.2 staging API
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
