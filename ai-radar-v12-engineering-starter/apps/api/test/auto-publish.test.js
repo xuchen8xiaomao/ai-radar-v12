@@ -23,20 +23,22 @@ function fakeDb(changes = []) {
   return {
     calls,
     prepare(sql) {
-      return {
+      const statement = {
+        params: [],
         bind(...params) {
-          return {
-            async run() {
-              calls.push({ sql, params });
-              return { meta: { changes: changes.shift() ?? 0 } };
-            },
-            async all() {
-              calls.push({ sql, params });
-              return { results: [{ ...ARTICLE, id: "article-1" }] };
-            },
-          };
+          this.params = params;
+          return this;
+        },
+        async run() {
+          calls.push({ sql, params: this.params });
+          return { meta: { changes: changes.shift() ?? 0 } };
+        },
+        async all() {
+          calls.push({ sql, params: this.params });
+          return { results: [{ ...ARTICLE, id: "article-1" }] };
         },
       };
+      return statement;
     },
   };
 }
