@@ -2,11 +2,6 @@ name: Deploy AI Radar V1.2 staging API
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'ai-radar-v12-engineering-starter/apps/api/**'
-      - '.github/workflows/deploy-api-preview.yml'
 
 permissions:
   contents: read
@@ -17,6 +12,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     defaults:
@@ -25,7 +21,6 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      AI_RADAR_INGEST_TOKEN: ${{ secrets.AI_RADAR_INGEST_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,13 +30,11 @@ jobs:
         run: |
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_API_TOKEN secret"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID secret"; exit 1; }
-          test -n "$AI_RADAR_INGEST_TOKEN" || { echo "::error::Missing AI_RADAR_INGEST_TOKEN secret"; exit 1; }
       - run: npm install --no-audit --no-fund
       - run: npm run typecheck
-      - name: Set the private ingest token on the staging Worker
-        run: printf '%s' "$AI_RADAR_INGEST_TOKEN" | npx wrangler secret put INGEST_TOKEN
       - name: Deploy staging Worker
         run: npx wrangler deploy
       - name: Verify staging Worker health
         run: |
           curl --fail --silent --show-error https://ai-radar-v12-preview-api.xuchen8xiaomao.workers.dev/api/v1/health
+          curl --fail --silent --show-error https://ai-radar-v12-preview-api.xuchen8xiaomao.workers.dev/api/v1/sources

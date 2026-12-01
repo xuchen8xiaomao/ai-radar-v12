@@ -6,6 +6,7 @@ compatibility_date = "2026-11-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "ai-radar-v12-staging"
+migrations_dir = "../../db/migrations"
 database_id = "1032729a-524e-42c7-aa42-4545903e67fe"
 
 # All PR previews share this isolated V1.2 staging database, never V1 production.

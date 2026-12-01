@@ -1,3 +1,5 @@
+import { isSourceId, listSources, recordSourceChecks, sourceHistory } from "./source-health.ts";
+
 export interface Env {
   DB?: D1Database;
   INGEST_TOKEN?: string;
@@ -37,18 +39,60 @@ async function isAuthorizedIngest(request: Request, env: Env) {
 type Source = { id: string; name: string; feed_url: string; language: string };
 type Article = { source_id: string; title: string; summary: string; url: string; language: string; published_at: string };
 
+function readLimit(url: URL, fallback: number) {
+  const value = Number(url.searchParams.get("limit") || fallback);
+  return Number.isFinite(value) ? Math.min(50, Math.max(1, Math.trunc(value) || fallback)) : fallback;
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/api/v1/health" && request.method === "GET")
       return json({ ok: true, environment: "preview", databaseConfigured: !!env.DB });
 
+    if (url.pathname === "/api/v1/sources" && request.method === "GET") {
+      if (!env.DB) return json({ error: "staging_database_not_configured" }, 503);
+      const result = await listSources(env.DB);
+      return json({ items: result.results });
+    }
+
+    if (url.pathname === "/api/v1/source-checks" && request.method === "GET") {
+      if (!env.DB) return json({ error: "staging_database_not_configured" }, 503);
+      const id = url.searchParams.get("source_id");
+      if (!isSourceId(id)) return json({ error: "invalid_source" }, 400);
+      const offset = Number(url.searchParams.get("offset") || 0);
+      if (!Number.isSafeInteger(offset) || offset < 0 || offset > 1_000_000)
+        return json({ error: "invalid_offset" }, 400);
+      const result = await sourceHistory(env.DB, id, readLimit(url, 20), offset);
+      return json({ items: result.results });
+    }
+
+    if (url.pathname === "/api/v1/internal/source-checks" && request.method === "POST") {
+      if (!env.DB) return json({ error: "staging_database_not_configured" }, 503);
+      if (!env.INGEST_TOKEN || env.INGEST_TOKEN.length < 24) return json({ error: "ingest_disabled" }, 503);
+      if (!(await isAuthorizedIngest(request, env))) return json({ error: "unauthorized" }, 401);
+      if (!(request.headers.get("content-type") || "").toLowerCase().startsWith("application/json"))
+        return json({ error: "expected_json" }, 415);
+      if (Number(request.headers.get("content-length")) > 25000)
+        return json({ error: "payload_too_large" }, 413);
+      const body = await request.text();
+      if (new TextEncoder().encode(body).length > 25000) return json({ error: "payload_too_large" }, 413);
+      let input: unknown;
+      try { input = JSON.parse(body); } catch { return json({ error: "invalid_json" }, 400); }
+      if (!(await recordSourceChecks(env.DB, input, validUrl))) return json({ error: "invalid_report" }, 400);
+      return json({ ok: true });
+    }
+
     if (url.pathname === "/api/v1/articles" && request.method === "GET") {
       if (!env.DB) return json({ error: "staging_database_not_configured" }, 503);
-      const limit = Math.min(50, Math.max(1, Number(url.searchParams.get("limit") || 20) || 20));
+      const ids = [...new Set(url.searchParams.getAll("source_id"))];
+      if (ids.length > 50 || ids.some(id => !isSourceId(id)))
+        return json({ error: "invalid_source" }, 400);
+      const filter = ids.length ? `AND source_id IN (${ids.map(() => "?").join(",")})` : "";
       const result = await env.DB.prepare(
-        "SELECT id, title, summary, url, source_id, language, published_at FROM articles WHERE published = 1 ORDER BY published_at DESC LIMIT ?"
-      ).bind(limit).all();
+        `SELECT id, title, summary, url, source_id, language, published_at FROM articles
+          WHERE published = 1 ${filter} ORDER BY published_at DESC LIMIT ?`
+      ).bind(...ids, readLimit(url, 20)).all();
       return json({ items: result.results });
     }
 
