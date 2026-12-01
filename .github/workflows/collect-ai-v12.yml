@@ -63,5 +63,6 @@ jobs:
           path: |
             collector-output.json
             collector-output.research.json
+            collector-output.sources.json
           if-no-files-found: ignore
           retention-days: 7
