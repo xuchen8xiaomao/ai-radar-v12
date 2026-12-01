@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'ai-radar-v12-engineering-starter/apps/api/**'
+      - 'ai-radar-v12-engineering-starter/db/migrations/**'
       - '.github/workflows/api-preview-checks.yml'
 
 permissions:
