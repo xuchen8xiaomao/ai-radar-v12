@@ -28,6 +28,12 @@ async function tokenMatches(provided: string, expected: string) {
   for (let i = 0; i < a.length; i++) mismatch |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return mismatch === 0;
 }
+async function isAuthorizedIngest(request: Request, env: Env) {
+  if (!env.INGEST_TOKEN || env.INGEST_TOKEN.length < 24) return false;
+  const auth = request.headers.get("authorization") || "";
+  return auth.startsWith("Bearer ") && tokenMatches(auth.slice(7), env.INGEST_TOKEN);
+}
+
 type Source = { id: string; name: string; feed_url: string; language: string };
 type Article = { source_id: string; title: string; summary: string; url: string; language: string; published_at: string };
 
@@ -46,13 +52,36 @@ export default {
       return json({ items: result.results });
     }
 
+    // Promote previously collected, quality-checked staging articles without exposing
+    // a public write route. This is idempotent and uses the same server-side ingest token.
+    if (url.pathname === "/api/v1/internal/publish-eligible" && request.method === "POST") {
+      if (!env.DB) return json({ error: "staging_database_not_configured" }, 503);
+      if (!env.INGEST_TOKEN || env.INGEST_TOKEN.length < 24) return json({ error: "publish_disabled" }, 503);
+      if (!(await isAuthorizedIngest(request, env))) return json({ error: "unauthorized" }, 401);
+      const result = await env.DB.prepare(`
+        UPDATE articles
+        SET published = 1
+        WHERE published = 0
+          AND trim(title) <> ''
+          AND length(title) <= 500
+          AND length(url) <= 2048
+          AND (url LIKE 'https://%' OR url LIKE 'http://%')
+          AND datetime(published_at) IS NOT NULL
+          AND language IN ('zh', 'en')
+          AND (summary IS NULL OR length(summary) <= 1200)
+          AND EXISTS (
+            SELECT 1 FROM sources
+            WHERE sources.id = articles.source_id AND sources.enabled = 1
+          )
+      `).run();
+      return json({ ok: true, published: result.meta.changes, rule: "auto-publish-eligible-v1" });
+    }
+
     // Dedicated machine-to-machine endpoint: never accessible without a server-side secret.
     if (url.pathname === "/api/v1/internal/ingest" && request.method === "POST") {
       if (!env.DB) return json({ error: "staging_database_not_configured" }, 503);
       if (!env.INGEST_TOKEN || env.INGEST_TOKEN.length < 24) return json({ error: "ingest_disabled" }, 503);
-      const auth = request.headers.get("authorization") || "";
-      if (!auth.startsWith("Bearer ") || !(await tokenMatches(auth.slice(7), env.INGEST_TOKEN)))
-        return json({ error: "unauthorized" }, 401);
+      if (!(await isAuthorizedIngest(request, env))) return json({ error: "unauthorized" }, 401);
       if (!(request.headers.get("content-type") || "").toLowerCase().startsWith("application/json"))
         return json({ error: "expected_json" }, 415);
       const declaredLength = Number(request.headers.get("content-length"));
@@ -78,28 +107,38 @@ export default {
         sourceIds.add(s.id);
       }
       for (const a of articles) {
-        if (!a || !sourceIds.has(a.source_id) || !text(a.title, 500)
+        if (!a || !sourceIds.has(a.source_id) || !text(a.title, 500) || !a.title.trim()
             || typeof a.summary !== "string" || a.summary.length > 1200
             || !validUrl(a.url) || !["zh", "en"].includes(a.language)
             || !text(a.published_at, 40) || !Number.isFinite(Date.parse(a.published_at)))
           return json({ error: "invalid_article" }, 400);
       }
-      // Insert sources first for FK integrity, then store articles as unpublished.
-      // INSERT OR IGNORE makes retries idempotent via stable article IDs + UNIQUE URL.
+      // Insert sources first for FK integrity.
       for (const s of sources) {
         await env.DB.prepare(
           "INSERT OR IGNORE INTO sources (id, name, url, type, language, enabled) VALUES (?, ?, ?, 'rss', ?, 1)"
         ).bind(s.id, s.name, s.feed_url, s.language).run();
       }
       let inserted = 0;
+      let published = 0;
       for (const a of articles) {
         const id = await stableId(a.url);
         const result = await env.DB.prepare(
-          "INSERT OR IGNORE INTO articles (id, source_id, title, summary, url, language, published_at, published) VALUES (?, ?, ?, ?, ?, ?, ?, 0)"
+          "INSERT OR IGNORE INTO articles (id, source_id, title, summary, url, language, published_at, published) VALUES (?, ?, ?, ?, ?, ?, ?, 1)"
         ).bind(id, a.source_id, a.title, a.summary, a.url, a.language, a.published_at).run();
-        if (result.meta.changes) inserted++;
+        if (result.meta.changes) {
+          inserted++;
+          published++;
+          continue;
+        }
+        // A URL already present from an earlier pre-auto-publish run is promoted
+        // only after the incoming item passes the same validation above.
+        const promoted = await env.DB.prepare(
+          "UPDATE articles SET title = ?, summary = ?, source_id = ?, language = ?, published_at = ?, published = 1 WHERE url = ? AND published = 0"
+        ).bind(a.title, a.summary, a.source_id, a.language, a.published_at, a.url).run();
+        if (promoted.meta.changes) published++;
       }
-      return json({ ok: true, received: articles.length, inserted, heldForReview: true });
+      return json({ ok: true, received: articles.length, inserted, published, autoPublished: true });
     }
 
     if (request.method !== "GET" && request.method !== "HEAD")
