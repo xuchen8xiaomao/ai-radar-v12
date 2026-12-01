@@ -23,8 +23,8 @@
 
 ## Staging 部署和验收
 
-1. 审核 API、采集器、Web 三个变更，依序发布。将迁移先应用到 **V1.2 staging D1**。从外层工程的 `apps/api` 目录运行 `npx wrangler d1 migrations list ai-radar-v12-staging --remote` 确认目标与待应用版本，再运行 `npx wrangler d1 migrations apply ai-radar-v12-staging --remote`。历史记录为空时，Wrangler 也会登记幂等的初始迁移。
-2. 从同一目录以已有的 staging 部署权限运行 `npx wrangler deploy`，检查 Worker 的 `/api/v1/health` 和 `/api/v1/sources` 均返回 200。仓库现有的 staging API 自动部署会在相应改动合入 main 时触发，且包含既有的凭据写入步骤。若本次发布要求跳过该步骤，发布负责人需先安排代码部署路径，仅部署 Worker 代码并沿用已配置的凭据。
+1. 审核 API、采集器、Web 三个变更，依序发布。合并上游 PR 后，将下游 PR 的目标分支改为 `main`。将迁移先应用到 **V1.2 staging D1**。从外层工程的 `apps/api` 目录运行 `npx wrangler d1 migrations list ai-radar-v12-staging --remote` 确认目标与待应用版本，再运行 `npx wrangler d1 migrations apply ai-radar-v12-staging --remote`。历史记录为空时，Wrangler 也会登记幂等的初始迁移。
+2. 合并 API 改动后，在 GitHub Actions 手动运行 **Deploy AI Radar V1.2 staging API**，分支选择 `main`。流程沿用 Worker 已有的采集凭据，部署后自动确认 `/api/v1/health` 和 `/api/v1/sources` 均返回成功。请先完成上一步迁移，再启动部署。
 3. 采集器变更合入后，在 **Collect AI Radar V1.2 (staging)** 先以 `dry_run=true` 运行，核对健康产物。经 staging 验收授权后，再从 main 运行一次 `dry_run=false`，确认日志里的健康上报和文章入库均成功。启用采集步骤之前，Worker 必须已支持健康写入。
 4. 通过既有 Cloudflare Pages staging 流程发布 Web，检查 Pages 上的来源列表和历史接口。首页同时勾选两家来源，应只显示这两家的文章，清空后恢复全量最新资讯。选较少更新的来源，验证最近 50 篇之外该来源的文章也能检索到。展开「来源健康」，确认成功、失败、待验证和最近成功时间均与 API 一致。
 5. 在已有成功记录的 staging 来源发生下一次采集失败时，验证最近状态变为失败、篇数为 0，且最近成功时间仍显示上一条成功时间。该场景也由本地 API 回归测试覆盖。
