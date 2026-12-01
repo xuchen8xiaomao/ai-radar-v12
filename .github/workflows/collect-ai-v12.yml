@@ -32,12 +32,30 @@ jobs:
           AI_RADAR_INGEST_TOKEN: ${{ secrets.AI_RADAR_INGEST_TOKEN }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
         run: |
-          if [ "$DRY_RUN" = "true" ] || [ -z "$AI_RADAR_API_URL" ] || [ -z "$AI_RADAR_INGEST_TOKEN" ]; then
-            echo "Dry-run: no write credentials supplied or dry_run requested."
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "Dry-run requested: collecting metadata only; no database writes."
             python ai-radar-v12-engineering-starter/apps/collector/collect.py
+          elif [ -z "$AI_RADAR_API_URL" ] || [ -z "$AI_RADAR_INGEST_TOKEN" ]; then
+            echo "::error::Scheduled/live collection requires AI_RADAR_API_URL and AI_RADAR_INGEST_TOKEN GitHub Actions secrets. No data was written."
+            exit 1
           else
             python ai-radar-v12-engineering-starter/apps/collector/collect.py --send
           fi
+      - name: Publish eligible staging articles
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false)
+        env:
+          AI_RADAR_API_URL: ${{ secrets.AI_RADAR_API_URL }}
+          AI_RADAR_INGEST_TOKEN: ${{ secrets.AI_RADAR_INGEST_TOKEN }}
+        run: |
+          if [ -z "$AI_RADAR_API_URL" ] || [ -z "$AI_RADAR_INGEST_TOKEN" ]; then
+            echo "::error::Cannot publish staging articles: configure AI_RADAR_API_URL and AI_RADAR_INGEST_TOKEN."
+            exit 1
+          fi
+          curl --fail --silent --show-error --retry 2 \
+            -X POST "${AI_RADAR_API_URL%/}/api/v1/internal/publish-eligible" \
+            -H "Authorization: Bearer $AI_RADAR_INGEST_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data '{}'
       - uses: actions/upload-artifact@v4
         if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         with:
