@@ -1,0 +1,203 @@
+.radar-opening {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 100svh;
+  padding: clamp(20px, 4vw, 52px);
+  background: #303447 url('/radar-landscape.jpg') center / cover no-repeat;
+  color: #f4f2fa;
+}
+
+.radar-opening::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(180deg, #17172188, #17172119 52%, #17172145);
+  content: '';
+}
+
+.radar-wordmark {
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: .22em;
+}
+
+.radar-intro {
+  align-self: start;
+  justify-self: center;
+  margin-top: clamp(28px, 7vh, 85px);
+  text-align: center;
+}
+
+.radar-intro h1 {
+  margin: 0;
+  font-size: clamp(34px, 5.1vw, 50px);
+  font-weight: 480;
+  line-height: 1.13;
+  letter-spacing: -.035em;
+  text-shadow: 0 2px 18px #171721b0;
+}
+
+.radar-open {
+  margin-top: 20px;
+  padding: 0 20px;
+  min-height: 40px;
+  color: #fff;
+  border: 0;
+  border-radius: 999px;
+  background: #5266eb;
+  box-shadow: 0 8px 27px #17172170;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.radar-open:hover { background: #6476f1; }
+
+.radar-opening :focus-visible, .radar-report :focus-visible {
+  outline: 2px solid #8f9fff;
+  outline-offset: 4px;
+}
+
+.radar-device {
+  position: absolute;
+  bottom: 22%;
+  left: 50%;
+  width: min(425px, 69vw, 46svh);
+  aspect-ratio: 1.64;
+  transform: translateX(-50%);
+  padding: 8px;
+  border-radius: 19px;
+  background: linear-gradient(145deg, #ffffffd4, #8488a7 44%, #d7d8ef 76%, #666e95);
+  box-shadow: 0 24px 34px #171721a0, 0 1px 3px #f7f2ffb0 inset, 0 0 26px #9e9ef35e;
+}
+
+.radar-device::after {
+  position: absolute;
+  right: 23%;
+  bottom: -10px;
+  left: 23%;
+  height: 11px;
+  border-radius: 0 0 8px 8px;
+  background: linear-gradient(#b6b8d5, #515874);
+  box-shadow: 0 4px 13px #131320aa;
+  content: '';
+}
+
+.radar-display, .radar-report { view-transition-name: radar-display; }
+
+.radar-display {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+  padding: clamp(9px, 2vw, 22px);
+  border-radius: 11px;
+  background: radial-gradient(ellipse at 92% 17%, #c9cfff, transparent 62%), #eeedf8;
+  color: #292941;
+}
+
+.radar-display-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid #8688a44d;
+  font-size: clamp(7px, 1.3vw, 10px);
+  font-weight: 650;
+  letter-spacing: .11em;
+}
+
+.radar-display-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 30%;
+  gap: 12px;
+  align-items: center;
+}
+
+.radar-display-body span { color: #535478; font-size: clamp(9px, 1.25vw, 12px); }
+.radar-display-body p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  margin: 3px 0 0;
+  font-size: clamp(13px, 2.05vw, 24px);
+  font-weight: 620;
+  line-height: 1.17;
+}
+.radar-display-body svg { width: 100%; color: #5266eb; }
+
+::view-transition-group(radar-display) {
+  animation-duration: 820ms;
+  animation-timing-function: cubic-bezier(.22, .8, .22, 1);
+}
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 500ms; }
+
+.radar-report {
+  min-height: 100svh;
+  background: #f2f0f8;
+  color: #25263b;
+}
+
+.radar-report .sidebar { background: #171721; color: #efedf9; border-color: #333246; }
+.radar-report .page-heading h1 { margin: 0 0 8px; font-size: clamp(33px, 4.5vw, 48px); font-weight: 520; }
+.radar-report .page-heading p { color: #585870; font-size: 13px; }
+.radar-report .main-area { color-scheme: light; }
+.radar-report .panel, .radar-sources { background: #fcfaff; border: 1px solid #dcd8ea; border-radius: 14px; }
+.radar-report .panel-heading, .radar-report .article-card { border-color: #e4e0ef; }
+.radar-report .panel-heading h2, .radar-report .article-title, .radar-report .feed-toolbar strong,
+.radar-report .empty-state strong { color: #25263b; }
+.radar-report .panel-heading p, .radar-report .article-summary, .radar-report .article-meta,
+.radar-report .feed-toolbar, .radar-report .empty-state { color: #55566d; }
+.radar-report .article-card:hover { background: #f1eef9; }
+.radar-report .article-title:hover { color: #394fb3; }
+.radar-report .search-box, .radar-report .filter-area select { background: #f6f4fb; border-color: #d5cfe6; color: #35364e; }
+.radar-report .search-box input { color: #25263b; }
+.radar-report .search-box input::placeholder, .radar-report .search-box > span { color: #62617a; }
+.radar-report .save-button { color: #5f6484; }
+.radar-report .save-button.saved { color: #8a590d; }
+.radar-report .secondary-button { background: #ebe7fa; border-color: #d5cbe9; color: #3d3560; }
+
+.radar-report-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(210px, 29%); gap: 16px; align-items: start; }
+.radar-report-grid:not(:has(.radar-sources)) { grid-template-columns: minmax(0, 1fr); }
+.radar-sources { min-width: 0; padding: 18px; }
+.radar-sources h2 { margin: 0; font-size: 15px; }
+.radar-sources p { margin: 5px 0 0; color: #55566d; font-size: 12px; }
+.radar-sources ul { display: grid; gap: 13px; margin: 17px 0 0; padding: 0; list-style: none; }
+.radar-sources li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 8px; font-size: 12px; overflow-wrap: anywhere; }
+.radar-source-track { grid-column: 1 / -1; height: 4px; background: #e6e2f0; border-radius: 8px; }
+.radar-source-track span { display: block; height: 100%; border-radius: inherit; background: #5266eb; }
+
+@media (max-width: 900px) {
+  .radar-report-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 650px) {
+  .radar-opening { background-position: 77% center; }
+  .radar-intro { margin-top: 10svh; }
+  .radar-device { bottom: 24%; width: min(74vw, 47svh); }
+}
+
+@media (max-height: 580px) and (orientation: landscape) {
+  .radar-opening { min-height: 580px; }
+  .radar-device { width: 220px; bottom: 22%; }
+}
+
+.radar-report .feed-panel { overflow: visible; }
+.radar-report .filter-area.live-filters {
+  grid-template-columns: minmax(0, 1fr) repeat(2, minmax(95px, 120px));
+}
+.radar-report .source-filter > summary { color: #35364e; }
+.radar-report .source-filter-menu {
+  background: #fcfaff;
+  border-color: #d5cfe6;
+  box-shadow: 0 8px 26px #25263b22;
+}
+.radar-report .source-health a { color: #394fb3; }
+@media (max-width: 1050px) {
+  .radar-report .filter-area.live-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .radar-report .live-filters .search-box { grid-column: 1 / -1; }
+}
