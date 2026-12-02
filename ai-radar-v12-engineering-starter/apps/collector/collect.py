@@ -17,6 +17,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from uuid import uuid4
 import xml.etree.ElementTree as ET
 
 from arxiv_research import merge_articles, paper_metadata
@@ -24,6 +25,7 @@ from arxiv_research import merge_articles, paper_metadata
 ROOT = Path(__file__).resolve().parent
 USER_AGENT = "AIRadarResearch/1.2 (+RSS metadata; respectful rate)"
 MAX_PER_SOURCE = 15
+MAX_FEED_BYTES = 5_000_000
 MAX_DESCRIPTION = 1200
 MAX_INGEST_ARTICLES = 100
 MAX_INGEST_BYTES = 250_000
@@ -138,7 +140,7 @@ def parse_feed(data, source):
                 "categories": [node.get("term") for node in item.findall(ns + "category") if node.get("term")],
                 "announce_type": "",
             })
-    else:
+    elif root.tag == "rss" and root.find("channel") is not None:
         for item in root.findall("./channel/item"):
             items.append({
                 "title": get_text(item, ["title"]),
@@ -155,6 +157,8 @@ def parse_feed(data, source):
                 "categories": [value for node in item.findall("category") if (value := element_text(node))],
                 "announce_type": get_text(item, ["{*}announce_type"]),
             })
+    else:
+        raise ValueError("Expected RSS or Atom")
     cleaned = []
     seen = set()
     is_arxiv = "arxiv_category" in source
@@ -195,7 +199,10 @@ def fetch(source):
         "Accept": "application/rss+xml,application/atom+xml,application/xml,text/xml",
     })
     with urllib.request.urlopen(req, timeout=18) as r:
-        return parse_feed(r.read(3_000_000), source)
+        data = r.read(MAX_FEED_BYTES + 1)
+        if len(data) > MAX_FEED_BYTES:
+            raise ValueError("Feed exceeds the byte limit")
+        return parse_feed(data, source)
 
 
 def ingest_batches(sources, articles):
@@ -222,54 +229,88 @@ def ingest_batches(sources, articles):
         yield prefix + b",".join(batch) + suffix
 
 
+def collect_source_checks(sources):
+    articles = []
+    checks = []
+    for source in sources:
+        if not source["enabled"]:
+            continue
+        items = []
+        try:
+            items = fetch(source)
+            error = None if items else "empty_feed"
+        except (ET.ParseError, ValueError):
+            error = "invalid_feed"
+        except (urllib.error.URLError, TimeoutError, OSError):
+            error = "fetch_failed"
+        checks.append({
+            "source_id": source["id"],
+            "checked_at": datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+            "status": "failure" if error else "success",
+            "article_count": len(items),
+            "error_code": error,
+        })
+        articles.extend(items)
+        if error:
+            print(f"WARN {source['id']}: {error}", file=sys.stderr)
+        else:
+            print(f"OK {source['id']}: {len(items)} articles")
+    return articles, checks
+
+
+def post_json(base, token, path, data):
+    req = urllib.request.Request(base + path, data=data, headers={
+        "Content-Type": "application/json", "Authorization": "Bearer " + token, "User-Agent": USER_AGENT,
+    }, method="POST")
+    with urllib.request.urlopen(req, timeout=45) as response:
+        return response.read().decode()[:1000]
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--send", action="store_true", help="Submit to the staging API (requires secret)")
     p.add_argument("--output", default="collector-output.json")
     args = p.parse_args()
-    sources = [s for s in json.loads((ROOT / "sources.json").read_text(encoding="utf-8")) if s.get("enabled")]
-    articles = []
-    successful = []
-    for source in sources:
-        try:
-            items = fetch(source)
-            if not items:
-                print(f"WARN {source['id']}: 0 valid articles")
-                continue
-            successful.append(source)
-            articles.extend(items)
-            print(f"OK {source['id']}: {len(items)} articles")
-        except (urllib.error.URLError, ET.ParseError, ValueError, TimeoutError, OSError) as exc:
-            print(f"WARN {source['id']}: {type(exc).__name__}: {exc}", file=sys.stderr)
+    sources = json.loads((ROOT / "sources.json").read_text(encoding="utf-8"))
+    articles, checks = collect_source_checks(sources)
     unique, papers = merge_articles(articles)
+    successful_ids = {check["source_id"] for check in checks if check["status"] == "success"}
     ingest_sources = [
         {key: source[key] for key in ("id", "name", "feed_url", "language")}
-        for source in successful
+        for source in sources if source["id"] in successful_ids
     ]
+    report = {
+        "run_id": uuid4().hex,
+        "sources": [{
+            **{key: source[key] for key in ("id", "name", "feed_url", "language", "enabled")},
+            "verification_note": source.get("verification_note"),
+        } for source in sources],
+        "checks": checks,
+    }
     payload = {"sources": ingest_sources, "articles": unique}
     output = Path(args.output)
     output.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    health_output = output.with_name(output.stem + ".sources.json")
+    health_output.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     research_output = output.with_name(output.stem + ".research.json")
     research_output.write_text(
         json.dumps({"schema_version": 1, "papers": papers}, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
-    print(f"Collected {len(payload['articles'])} unique articles; {len(successful)}/{len(sources)} sources succeeded.")
-    if not payload["articles"]:
-        raise SystemExit("No valid articles collected; refusing empty upload.")
+    print(f"Collected {len(unique)} unique articles; {len(successful_ids)}/{len(checks)} sources succeeded.")
     if args.send:
         base = os.getenv("AI_RADAR_API_URL", "").rstrip("/")
         token = os.getenv("AI_RADAR_INGEST_TOKEN", "")
         if not base.startswith("https://") or not token:
             raise SystemExit("AI_RADAR_API_URL (https) and AI_RADAR_INGEST_TOKEN are required for --send")
+        report_data = json.dumps(report, ensure_ascii=False).encode()
+        print("Source checks response:", post_json(base, token, "/api/v1/internal/source-checks", report_data))
         for batch in ingest_batches(ingest_sources, unique):
-            req = urllib.request.Request(base + "/api/v1/internal/ingest", data=batch, headers={
-                "Content-Type": "application/json", "Authorization": "Bearer " + token, "User-Agent": USER_AGENT,
-            }, method="POST")
-            with urllib.request.urlopen(req, timeout=45) as response:
-                print("Ingest response:", response.read().decode()[:1000])
+            print("Ingest response:", post_json(base, token, "/api/v1/internal/ingest", batch))
     else:
         print("Dry-run only; no database writes. Use --send after configuring secrets.")
+    if not unique:
+        raise SystemExit("No valid articles collected.")
 
 
 if __name__ == "__main__":

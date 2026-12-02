@@ -1,0 +1,27 @@
+name: V1.2 API preview checks
+
+on:
+  pull_request:
+    paths:
+      - 'ai-radar-v12-engineering-starter/apps/api/**'
+      - 'ai-radar-v12-engineering-starter/db/migrations/**'
+      - '.github/workflows/api-preview-checks.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: ai-radar-v12-engineering-starter/apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - run: npm run typecheck

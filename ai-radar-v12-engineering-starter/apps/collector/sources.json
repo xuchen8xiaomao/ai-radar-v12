@@ -59,5 +59,34 @@
     "arxiv_category": "cs.CL",
     "language": "en",
     "enabled": true
+  },
+  {
+    "id": "leiphone-ai",
+    "name": "雷峰网 AI",
+    "feed_url": "https://www.leiphone.com/feed/categoryRss/name/ai",
+    "language": "zh",
+    "enabled": true
+  },
+  {
+    "id": "qbitai",
+    "name": "量子位",
+    "feed_url": "https://www.qbitai.com/feed",
+    "language": "zh",
+    "enabled": true
+  },
+  {
+    "id": "36kr",
+    "name": "36氪",
+    "feed_url": "https://www.36kr.com/feed-article",
+    "language": "zh",
+    "enabled": true
+  },
+  {
+    "id": "ebrun-b2b",
+    "name": "亿邦动力",
+    "feed_url": "https://www.ebrun.com/rss/news_b2b.xml",
+    "language": "zh",
+    "enabled": false,
+    "verification_note": "B2B XML 使用 GBK，且样本多为旧文。待核验持续更新的官方频道。"
   }
 ]

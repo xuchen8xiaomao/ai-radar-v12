@@ -199,6 +199,27 @@ class ArxivCollectionTests(unittest.TestCase):
         self.assertEqual(payload["articles"][0]["url"], research["papers"][0]["url"])
 
 
+    def test_all_failures_are_reported_without_an_empty_ingest(self):
+        with TemporaryDirectory() as directory:
+            output = Path(directory) / "sample.json"
+            with (
+                patch("sys.argv", ["collect.py", "--send", "--output", str(output)]),
+                patch.dict("os.environ", {"AI_RADAR_API_URL": "https://example.com", "AI_RADAR_INGEST_TOKEN": "fixture"}),
+                patch("collect.fetch", side_effect=URLError("offline")) as fetch,
+                patch("collect.post_json", return_value='{"ok":true}') as post,
+                patch("builtins.print"),
+            ):
+                with self.assertRaisesRegex(SystemExit, "No valid articles"):
+                    main()
+            post.assert_called_once()
+            self.assertEqual(post.call_args.args[2], "/api/v1/internal/source-checks")
+            report = json.loads(post.call_args.args[3])
+            self.assertEqual(len(report["checks"]), fetch.call_count)
+            self.assertTrue(all(check["error_code"] == "fetch_failed" for check in report["checks"]))
+            self.assertTrue(all(check["article_count"] == 0 for check in report["checks"]))
+            self.assertNotIn("ebrun-b2b", {check["source_id"] for check in report["checks"]})
+            self.assertEqual(report, json.loads(output.with_name("sample.sources.json").read_text(encoding="utf-8")))
+
 class IngestBatchTests(unittest.TestCase):
     def test_expanded_feeds_fit_count_and_byte_limits(self):
         source = {"id": "fixture-source", "name": "Fixture", "language": "en", "feed_url": "https://example.com/rss"}

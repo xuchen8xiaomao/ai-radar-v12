@@ -185,3 +185,19 @@
   .radar-opening { min-height: 580px; }
   .radar-device { width: 220px; bottom: 22%; }
 }
+
+.radar-report .feed-panel { overflow: visible; }
+.radar-report .filter-area.live-filters {
+  grid-template-columns: minmax(0, 1fr) repeat(2, minmax(95px, 120px));
+}
+.radar-report .source-filter > summary { color: #35364e; }
+.radar-report .source-filter-menu {
+  background: #fcfaff;
+  border-color: #d5cfe6;
+  box-shadow: 0 8px 26px #25263b22;
+}
+.radar-report .source-health a { color: #394fb3; }
+@media (max-width: 1050px) {
+  .radar-report .filter-area.live-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .radar-report .live-filters .search-box { grid-column: 1 / -1; }
+}
