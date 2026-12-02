@@ -172,20 +172,22 @@ function App() {
             </select>
             <details className="source-filter">
               <summary>{selectedSources.length ? `已选 ${selectedSources.length} 个来源` : '全部来源'}</summary>
-              <fieldset>
-                <legend>选择文章来源</legend>
-                {sources.status === 'loading' && <span role="status">正在加载来源…</span>}
-                {sources.status === 'error' && <span role="status">来源暂不可用</span>}
-                {sources.status === 'ready' && availableSources.length === 0 && <span>暂无可选来源</span>}
-                {availableSources.map(source => <label key={source.id}>
-                  <input type="checkbox" checked={selectedSources.includes(source.id)}
-                    onChange={() => changeSources(selectedSources.includes(source.id)
-                      ? selectedSources.filter(id => id !== source.id) : [...selectedSources, source.id])}/>
-                  {source.name}
-                </label>)}
-                <button type="button" className="secondary-button" disabled={!selectedSources.length}
-                  onClick={() => changeSources([])}>清空选择</button>
-              </fieldset>
+              <div className="source-filter-menu">
+                <fieldset>
+                  <legend>选择文章来源</legend>
+                  {sources.status === 'loading' && <span role="status">正在加载来源…</span>}
+                  {sources.status === 'error' && <span role="status">来源暂不可用</span>}
+                  {sources.status === 'ready' && availableSources.length === 0 && <span>暂无可选来源</span>}
+                  {availableSources.map(source => <label key={source.id}>
+                    <input type="checkbox" checked={selectedSources.includes(source.id)}
+                      onChange={() => changeSources(selectedSources.includes(source.id)
+                        ? selectedSources.filter(id => id !== source.id) : [...selectedSources, source.id])}/>
+                    {source.name}
+                  </label>)}
+                  <button type="button" className="secondary-button" disabled={!selectedSources.length}
+                    onClick={() => changeSources([])}>清空选择</button>
+                </fieldset>
+              </div>
             </details>
           </div>
           {feed.status === 'loading' && <div className="empty-state" role="status">正在加载资讯…</div>}

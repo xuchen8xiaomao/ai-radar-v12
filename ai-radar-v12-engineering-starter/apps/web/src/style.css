@@ -19,11 +19,11 @@ a.article-title:hover, a.article-title:focus-visible { text-decoration: underlin
 .source-filter { position: relative; }
 .source-filter > summary, .source-health > summary { cursor: pointer; }
 .source-filter > summary { padding: .55rem .75rem; white-space: nowrap; }
-.source-filter fieldset {
+.source-filter-menu {
   position: absolute;
   z-index: 2;
   inset-inline-end: 0;
-  margin: 0;
+  margin-top: .25rem;
   min-width: 13rem;
   max-height: 22rem;
   overflow: auto;
@@ -32,6 +32,8 @@ a.article-title:hover, a.article-title:focus-visible { text-decoration: underlin
   border-radius: .5rem;
   background: #132339;
 }
+.source-filter fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.source-filter legend { padding: 0; margin-bottom: .25rem; }
 .source-filter label { display: flex; align-items: center; gap: .5rem; padding: .3rem 0; }
 .source-filter button { margin-top: .5rem; }
 .source-health { margin-top: 1rem; padding: 1rem 1.25rem; }
@@ -41,5 +43,5 @@ a.article-title:hover, a.article-title:focus-visible { text-decoration: underlin
 @media (max-width: 600px) {
   .filter-area.live-filters { grid-template-columns: 1fr 1fr; }
   .live-filters .search-box { grid-column: 1 / -1; }
-  .source-filter fieldset { position: static; min-width: 0; }
+  .source-filter-menu { position: static; min-width: 0; }
 }
