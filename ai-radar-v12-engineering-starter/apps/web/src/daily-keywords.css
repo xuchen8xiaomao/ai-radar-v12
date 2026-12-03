@@ -1,0 +1,14 @@
+.daily-keywords { max-width:1100px; color:#25263b; }
+.daily-keywords h1 { margin:0; font-size:clamp(28px,5vw,46px); }
+.daily-keywords p { color:#55566d; }
+.daily-nav { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:24px 0 12px; }
+.daily-keywords button { border:1px solid #d5cfe6; border-radius:8px; background:#fcfaff; color:#25263b; padding:7px; }
+.daily-keywords button[aria-pressed=true] { border-color:#5266eb; background:#e9e9ff; }
+.daily-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; }
+.daily-weekday { padding:5px; text-align:center; }
+.daily-grid button { display:flex; flex-direction:column; gap:6px; min-height:82px; text-align:left; overflow-wrap:anywhere; }
+.daily-grid strong { font-size:clamp(10px,1.5vw,13px); display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+.daily-detail { margin-top:18px; border-top:1px solid #d5cfe6; padding-top:12px; overflow-wrap:anywhere; }
+.daily-detail a { color:#384caa; }
+.daily-detail form { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.daily-detail input { max-width:100%; padding:6px; }
