@@ -88,5 +88,13 @@
     "language": "zh",
     "enabled": false,
     "verification_note": "B2B XML 使用 GBK，且样本多为旧文。待核验持续更新的官方频道。"
+  },
+  {
+    "id": "haowenji-khazix",
+    "name": "数字生命卡兹克（好文集归档）",
+    "feed_url": "https://haowenji.com/authors/khazix0918",
+    "format": "haowenji_author",
+    "language": "zh",
+    "enabled": true
   }
 ]
