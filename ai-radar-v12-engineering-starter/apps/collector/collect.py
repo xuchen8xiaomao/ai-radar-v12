@@ -20,6 +20,7 @@ import urllib.request
 from uuid import uuid4
 import xml.etree.ElementTree as ET
 
+from haowenji import parse_author_index
 from arxiv_research import merge_articles, paper_metadata
 
 ROOT = Path(__file__).resolve().parent
@@ -194,14 +195,19 @@ def parse_feed(data, source):
 
 
 def fetch(source):
+    author_page = source.get("format") == "haowenji_author"
     req = urllib.request.Request(source["feed_url"], headers={
         "User-Agent": USER_AGENT,
-        "Accept": "application/rss+xml,application/atom+xml,application/xml,text/xml",
+        "Accept": "text/html" if author_page else "application/rss+xml,application/atom+xml,application/xml,text/xml",
     })
     with urllib.request.urlopen(req, timeout=18) as r:
         data = r.read(MAX_FEED_BYTES + 1)
         if len(data) > MAX_FEED_BYTES:
             raise ValueError("Feed exceeds the byte limit")
+        if author_page:
+            if r.geturl().rstrip('/') != source['feed_url'].rstrip('/'):
+                raise ValueError('Unexpected author page redirect')
+            return parse_author_index(data, source, MAX_PER_SOURCE)
         return parse_feed(data, source)
 
 
