@@ -85,6 +85,23 @@ export default {
 
     if (url.pathname === "/api/v1/articles" && request.method === "GET") {
       if (!env.DB) return json({ error: "staging_database_not_configured" }, 503);
+      const month = url.searchParams.get("collected_month");
+      if (month !== null) {
+        const after = url.searchParams.get("after") ?? "";
+        if (!/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(month) || (after && !/^[a-f0-9]{64}$/.test(after)))
+          return json({ error: "invalid_calendar_query" }, 400);
+        const first = month + "-01";
+        const result = await env.DB.prepare(
+          `SELECT id, title, source_id, url, published_at, date(discovered_at, '+8 hours') AS day
+            FROM articles
+            WHERE published = 1 AND id > ?
+              AND datetime(discovered_at) >= datetime(?, '-8 hours')
+              AND datetime(discovered_at) < datetime(?, '+1 month', '-8 hours')
+            ORDER BY id LIMIT 201`
+        ).bind(after, first, first).all<{ id: string }>();
+        const items = result.results.slice(0, 200);
+        return json({ items, next: result.results.length > 200 ? items[items.length - 1].id : null });
+      }
       const ids = [...new Set(url.searchParams.getAll("source_id"))];
       if (ids.length > 50 || ids.some(id => !isSourceId(id)))
         return json({ error: "invalid_source" }, 400);
