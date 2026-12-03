@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import './style.css';
 import './radar.css';
+import { DailyKeywords } from './daily-keywords';
 
 type Article = {
   id: string;
@@ -108,6 +109,7 @@ function App() {
   const [selectedSources, setSelectedSources] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const [language, setLanguage] = useState('all');
+  const [showKeywords, setShowKeywords] = useState(false);
   const [onlySaved, setOnlySaved] = useState(false);
   const [saved, setSaved] = useState<Set<string>>(() => new Set());
 
@@ -218,13 +220,15 @@ function App() {
     <aside className="sidebar">
       <div className="brand"><div className="brand-mark" aria-hidden="true">✦</div><div><strong>AI RADAR</strong><small>V1.2 PREVIEW</small></div></div>
       <nav className="main-nav" aria-label="资讯视图">
-        <button type="button" className={onlySaved ? 'nav-item' : 'nav-item active'} aria-pressed={!onlySaved} onClick={() => setOnlySaved(false)}>情报总览</button>
-        <button type="button" className={onlySaved ? 'nav-item active' : 'nav-item'} aria-pressed={onlySaved} onClick={() => setOnlySaved(true)}>收藏</button>
+        <button type="button" className={!showKeywords && !onlySaved ? 'nav-item active' : 'nav-item'} aria-pressed={!showKeywords && !onlySaved} onClick={() => { setShowKeywords(false); setOnlySaved(false); }}>情报总览</button>
+        <button type="button" className={!showKeywords && onlySaved ? 'nav-item active' : 'nav-item'} aria-pressed={!showKeywords && onlySaved} onClick={() => { setShowKeywords(false); setOnlySaved(true); }}>收藏</button>
         <button type="button" className="nav-item radar-back" onClick={() => void navigate(false)}>← 返回首屏</button>
+        <button type="button" className={showKeywords ? "nav-item active" : "nav-item"} aria-pressed={showKeywords} onClick={() => setShowKeywords(true)}>每日关键词</button>
       </nav>
     </aside>
 
     <main className="main-area">
+      {showKeywords ? <DailyKeywords/> :
       <div className="page-content live-page">
         <header className="page-heading">
           <div><h1 id="radar-report-title" tabIndex={-1}>Radar Report</h1><p>资讯通过基础质量校验后自动展示；重大事件与专题研究仍由人工精选。</p></div>
@@ -296,7 +300,7 @@ function App() {
             </li>)}
           </ul> : <p>暂无来源记录</p>)}
         </details>
-      </div>
+      </div>}
     </main>
   </div>}</div>;
 }
