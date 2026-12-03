@@ -88,5 +88,12 @@
     "language": "zh",
     "enabled": false,
     "verification_note": "B2B XML 使用 GBK，且样本多为旧文。待核验持续更新的官方频道。"
+  },
+  {
+    "id": "wechat-khazix",
+    "name": "数字生命卡兹克",
+    "feed_url": "https://wechat2rss.xlab.app/feed/7b1c10c25bdfe69d0a08a5349cf3b032e55f4f05.xml",
+    "language": "zh",
+    "enabled": true
   }
 ]
