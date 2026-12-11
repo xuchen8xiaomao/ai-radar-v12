@@ -102,9 +102,8 @@ export function TopicBoard() {
     finally { setBusy(false); }
   }
 
-  return <main className="topic-board">
-    <a href="/#radar-report">← 情报总览</a>
-    <header><h1>专题跟踪</h1>{ready && !login && <button className="primary-button"
+  return <section className="topic-board" aria-labelledby="topic-board-title">
+    <header><h1 id="topic-board-title">专题跟踪</h1>{ready && !login && <button className="primary-button"
       onClick={() => { setFormError(''); setPasteTopic(topic); dialog.current?.showModal(); }}>粘贴文档</button>}</header>
     {login ? <form className="panel topic-login" onSubmit={event => void submit(event, true)}>
       <label>专题文档密码<input name="password" type="password" required autoComplete="current-password"/></label>
@@ -146,5 +145,5 @@ export function TopicBoard() {
           <button className="primary-button" disabled={busy}>{busy ? '保存中…' : '保存文档'}</button></footer>
       </form>
     </dialog>
-  </main>;
+  </section>;
 }

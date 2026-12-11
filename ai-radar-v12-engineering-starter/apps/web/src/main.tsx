@@ -43,7 +43,19 @@ const sourceName = (id: string) =>
   sourceNames.get(id) ?? (/^arxiv-cs-[a-z]{2}$/.test(id) ? `arXiv cs.${id.slice(-2).toUpperCase()}` : id);
 const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' });
 
-const reportHash = '#radar-report';
+const panelPaths = {
+  overview: '/#radar-report',
+  saved: '/#radar-saved',
+  keywords: '/#radar-keywords',
+  topics: '/topics',
+};
+type RadarView = keyof typeof panelPaths;
+
+function currentView(): RadarView | null {
+  if (/^\/topics\/?$/.test(window.location.pathname)) return 'topics';
+  return (Object.keys(panelPaths) as RadarView[]).find(key =>
+    panelPaths[key] === window.location.pathname + window.location.hash) ?? null;
+}
 
 function RadarOpening({ lead, onOpen }: { lead: Article | undefined; onOpen: () => void }) {
   return <main className="radar-opening">
@@ -100,7 +112,8 @@ function ArticleCard({ article, source, saved, onSave }: { article: Article; sou
 }
 
 function App() {
-  const [reportOpen, setReportOpen] = useState(() => window.location.hash === reportHash);
+  const [activeView, setActiveView] = useState(currentView);
+  const onlySaved = activeView === 'saved';
   const navigationLocked = useRef(false);
   const view = useRef<HTMLDivElement>(null);
   const [feed, setFeed] = useState<Feed>({ status: 'loading' });
@@ -110,25 +123,30 @@ function App() {
   const [selectedSources, setSelectedSources] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const [language, setLanguage] = useState('all');
-  const [showKeywords, setShowKeywords] = useState(false);
-  const [onlySaved, setOnlySaved] = useState(false);
   const [saved, setSaved] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
-    const syncLocation = () => setReportOpen(window.location.hash === reportHash);
+    const syncLocation = () => setActiveView(currentView());
+    window.addEventListener('popstate', syncLocation);
     window.addEventListener('hashchange', syncLocation);
-    return () => window.removeEventListener('hashchange', syncLocation);
+    return () => {
+      window.removeEventListener('popstate', syncLocation);
+      window.removeEventListener('hashchange', syncLocation);
+    };
   }, []);
 
-  async function navigate(showReport: boolean) {
-    if (navigationLocked.current || showReport === reportOpen) return;
+  function openView(next: RadarView) {
+    if (next === activeView) return;
+    window.history.pushState(null, '', panelPaths[next]);
+    setActiveView(next);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
+  async function openReport() {
+    if (navigationLocked.current || activeView) return;
     navigationLocked.current = true;
     const update = () => {
-      const url = new URL(window.location.href);
-      url.hash = showReport ? reportHash : '';
-      window.history.pushState(null, '', url);
-      flushSync(() => setReportOpen(showReport));
-      window.scrollTo({ top: 0, behavior: 'instant' });
+      flushSync(() => openView('overview'));
     };
     try {
       if (typeof document.startViewTransition === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -138,7 +156,7 @@ function App() {
       }
     } finally {
       navigationLocked.current = false;
-      view.current?.querySelector<HTMLElement>(showReport ? '#radar-report-title' : '.radar-open')?.focus({ preventScroll: true });
+      view.current?.querySelector<HTMLElement>('#radar-report-title')?.focus({ preventScroll: true });
     }
   }
 
@@ -202,7 +220,7 @@ function App() {
     (!onlySaved || saved.has(article.id)) &&
     `${article.title} ${article.summary ?? ''} ${label(article.source_id)}`.toLowerCase().includes(keyword)
   );
-  const reset = () => { setQuery(''); setLanguage('all'); setOnlySaved(false); if (selectedSources.length) changeSources([]); };
+  const reset = () => { setQuery(''); setLanguage('all'); if (onlySaved) openView('overview'); if (selectedSources.length) changeSources([]); };
   const toggleSaved = (id: string) => setSaved(current => {
     const next = new Set(current);
     if (next.has(id)) next.delete(id);
@@ -217,20 +235,19 @@ function App() {
   const rankedSources = [...sourceCounts].sort((a, b) => b[1] - a[1]);
 
   return <div ref={view}>
-    {!reportOpen ? <RadarOpening lead={articles[0]} onOpen={() => void navigate(true)}/> : <div className="app-shell radar-report" onKeyDown={event => { if (event.key === 'Escape') void navigate(false); }}>
+    {!activeView ? <RadarOpening lead={articles[0]} onOpen={() => void openReport()}/> : <div className="app-shell radar-report">
     <aside className="sidebar">
       <div className="brand"><div className="brand-mark" aria-hidden="true">✦</div><div><strong>AI RADAR</strong><small>V1.2 PREVIEW</small></div></div>
       <nav className="main-nav" aria-label="资讯视图">
-        <a href="/topics" className="nav-item">专题跟踪</a>
-        <button type="button" className={!showKeywords && !onlySaved ? 'nav-item active' : 'nav-item'} aria-pressed={!showKeywords && !onlySaved} onClick={() => { setShowKeywords(false); setOnlySaved(false); }}>情报总览</button>
-        <button type="button" className={!showKeywords && onlySaved ? 'nav-item active' : 'nav-item'} aria-pressed={!showKeywords && onlySaved} onClick={() => { setShowKeywords(false); setOnlySaved(true); }}>收藏</button>
-        <button type="button" className="nav-item radar-back" onClick={() => void navigate(false)}>← 返回首屏</button>
-        <button type="button" className={showKeywords ? "nav-item active" : "nav-item"} aria-pressed={showKeywords} onClick={() => setShowKeywords(true)}>每日关键词</button>
+        <button type="button" className={activeView === 'overview' ? 'nav-item active' : 'nav-item'} aria-pressed={activeView === 'overview'} onClick={() => openView('overview')}>情报总览</button>
+        <button type="button" className={activeView === 'saved' ? 'nav-item active' : 'nav-item'} aria-pressed={activeView === 'saved'} onClick={() => openView('saved')}>收藏</button>
+        <button type="button" className={activeView === 'keywords' ? 'nav-item active' : 'nav-item'} aria-pressed={activeView === 'keywords'} onClick={() => openView('keywords')}>每日关键词</button>
+        <button type="button" className={activeView === 'topics' ? 'nav-item active' : 'nav-item'} aria-pressed={activeView === 'topics'} onClick={() => openView('topics')}>专题跟踪</button>
       </nav>
     </aside>
 
     <main className="main-area">
-      {showKeywords ? <DailyKeywords/> :
+      {activeView === 'topics' ? <TopicBoard/> : activeView === 'keywords' ? <DailyKeywords/> :
       <div className="page-content live-page">
         <header className="page-heading">
           <div><h1 id="radar-report-title" tabIndex={-1}>Radar Report</h1><p>资讯通过基础质量校验后自动展示；重大事件与专题研究仍由人工精选。</p></div>
@@ -307,4 +324,4 @@ function App() {
   </div>}</div>;
 }
 
-createRoot(document.getElementById('root')!).render(window.location.pathname.replace(/\/$/, '') === '/topics' ? <TopicBoard/> : <App/>);
+createRoot(document.getElementById('root')!).render(<App/>);
