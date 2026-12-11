@@ -17,7 +17,7 @@ async function signature(secret: string, expiry: string) {
 async function input(request: Request, cap: number) {
   const reader = request.body?.getReader();
   if (!reader) return null;
-  const decoder = new TextDecoder("utf-8", { fatal: true });
+  const decoder = new TextDecoder();
   let size = 0;
   let text = "";
   try {
