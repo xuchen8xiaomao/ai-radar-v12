@@ -1,3 +1,4 @@
+import { TopicBoard } from './topic-board';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
@@ -220,6 +221,7 @@ function App() {
     <aside className="sidebar">
       <div className="brand"><div className="brand-mark" aria-hidden="true">✦</div><div><strong>AI RADAR</strong><small>V1.2 PREVIEW</small></div></div>
       <nav className="main-nav" aria-label="资讯视图">
+        <a href="/topics" className="nav-item">专题跟踪</a>
         <button type="button" className={!showKeywords && !onlySaved ? 'nav-item active' : 'nav-item'} aria-pressed={!showKeywords && !onlySaved} onClick={() => { setShowKeywords(false); setOnlySaved(false); }}>情报总览</button>
         <button type="button" className={!showKeywords && onlySaved ? 'nav-item active' : 'nav-item'} aria-pressed={!showKeywords && onlySaved} onClick={() => { setShowKeywords(false); setOnlySaved(true); }}>收藏</button>
         <button type="button" className="nav-item radar-back" onClick={() => void navigate(false)}>← 返回首屏</button>
@@ -305,4 +307,4 @@ function App() {
   </div>}</div>;
 }
 
-createRoot(document.getElementById('root')!).render(<App/>);
+createRoot(document.getElementById('root')!).render(window.location.pathname.replace(/\/$/, '') === '/topics' ? <TopicBoard/> : <App/>);

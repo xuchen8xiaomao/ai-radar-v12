@@ -1,8 +1,10 @@
+import { serveTopicDocuments } from "./topic-documents.ts";
 import { isSourceId, listSources, recordSourceChecks, sourceHistory } from "./source-health.ts";
 
 export interface Env {
   DB?: D1Database;
   INGEST_TOKEN?: string;
+  TOPIC_DOCUMENTS_PASSWORD?: string;
 }
 
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), {
@@ -47,6 +49,8 @@ function readLimit(url: URL, fallback: number) {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    if (url.pathname === '/api/v1/topic-documents' || url.pathname.startsWith('/api/v1/topic-documents/'))
+      return serveTopicDocuments(request, url, env.DB, env.TOPIC_DOCUMENTS_PASSWORD, tokenMatches);
     if (url.pathname === "/api/v1/health" && request.method === "GET")
       return json({ ok: true, environment: "preview", databaseConfigured: !!env.DB });
 
