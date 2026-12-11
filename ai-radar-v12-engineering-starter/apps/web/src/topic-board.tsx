@@ -35,6 +35,10 @@ export function TopicBoard() {
         const params = new URLSearchParams({ topic, q: query, offset: String(page * 50) });
         const response = await fetch(endpoint + '?' + params, { signal: controller.signal });
         if (response.status === 401) { setLogin(true); setRows([]); setDocument(null); return; }
+        if (response.status === 503) {
+          setError('专题文档服务尚未启用，请检查 staging Worker 的配置。');
+          return;
+        }
         if (!response.ok) throw new Error();
         const result = await response.json();
         if (controller.signal.aborted) return;
@@ -87,7 +91,8 @@ export function TopicBoard() {
       }
       if (!response.ok) {
         setFormError(signIn && response.status === 401 ? '密码不正确。' :
-          response.status === 400 ? '请填写标题和全文。单篇正文最多 512 KiB。' : '操作失败，请重试。');
+          response.status === 400 ? '请填写标题和全文。单篇正文最多 512 KiB。' :
+          response.status === 503 ? '专题文档服务尚未启用，输入已保留。' : '操作失败，请重试。');
         return;
       }
       if (signIn) form.reset();
@@ -103,8 +108,8 @@ export function TopicBoard() {
   }
 
   return <section className="topic-board" aria-labelledby="topic-board-title">
-    <header><h1 id="topic-board-title">专题跟踪</h1>{ready && !login && <button className="primary-button"
-      onClick={() => { setFormError(''); setPasteTopic(topic); dialog.current?.showModal(); }}>粘贴文档</button>}</header>
+    <header><h1 id="topic-board-title">专题跟踪</h1><button type="button" className="primary-button"
+      onClick={() => { setFormError(''); setPasteTopic(topic); dialog.current?.showModal(); }}>粘贴文档</button></header>
     {login ? <form className="panel topic-login" onSubmit={event => void submit(event, true)}>
       <label>专题文档密码<input name="password" type="password" required autoComplete="current-password"/></label>
       <button className="primary-button" disabled={busy}>登录</button>
@@ -139,7 +144,7 @@ export function TopicBoard() {
           setPasteTopic(event.target.value as Topic);
         }}>{Object.entries(topics).map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select></label>
         <label>标题<input name="title" required maxLength={200}/></label>
-        <label>全文<textarea name="body" required rows={12} placeholder="在此粘贴文档全文"/></label>
+        <label>正文（全文）<textarea name="body" required rows={12} placeholder="在此粘贴文档全文"/></label>
         {formError && <p role="alert">{formError}</p>}
         <footer><button type="button" className="secondary-button" disabled={busy} onClick={() => dialog.current?.close()}>取消</button>
           <button className="primary-button" disabled={busy}>{busy ? '保存中…' : '保存文档'}</button></footer>
