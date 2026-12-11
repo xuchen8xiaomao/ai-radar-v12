@@ -1,0 +1,19 @@
+.topic-board { max-width: 1120px; margin: auto; padding: 24px; }
+.topic-board > a { color: #a9dcff; }
+.topic-board > header, .topic-board nav, .topic-dialog footer, .topic-pages { display: flex; align-items: center; gap: 8px; }
+.topic-board > header { justify-content: space-between; }
+.topic-board nav { margin-bottom: 16px; }
+.topic-board [aria-pressed="true"] { background: #234777; color: #fff; }
+.topic-columns { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px; }
+.topic-card, .topic-login { padding: 16px; }
+.topic-card h2, .topic-dialog h2 { margin: 0 0 16px; font-size: 17px; }
+.topic-card ul { list-style: none; padding: 0; }
+.topic-card li button { width: 100%; padding: 10px; border: 0; border-radius: 6px; color: inherit; background: transparent; text-align: left; overflow-wrap: anywhere; }
+.topic-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+.topic-board input, .topic-board textarea, .topic-board select { width: 100%; padding: 8px; border: 1px solid #38506d; border-radius: 6px; color: inherit; background: #0b1018; font: inherit; }
+.topic-dialog { width: min(620px, calc(100% - 32px)); padding: 22px; color: #e9f0f9; background: #111a28; border: 1px solid #38506d; border-radius: 10px; }
+.topic-dialog::backdrop { background: #0009; }
+.topic-dialog label, .topic-login label { display: grid; gap: 6px; margin-bottom: 12px; }
+.topic-dialog textarea { resize: vertical; }
+.topic-dialog footer { justify-content: flex-end; }
+@media (max-width: 650px) { .topic-columns { grid-template-columns: 1fr; } }
