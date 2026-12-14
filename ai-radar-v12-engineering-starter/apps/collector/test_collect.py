@@ -6,7 +6,17 @@ from unittest.mock import patch
 from urllib.error import URLError
 
 from arxiv_research import merge_articles, screen
-from collect import MAX_DESCRIPTION, ROOT, ingest_batches, main, parse_feed
+from collect import (
+    MAX_DESCRIPTION,
+    MAX_PER_SOURCE,
+    ROOT,
+    collect_source_checks,
+    filter_articles,
+    ingest_batches,
+    main,
+    matches_ai_keywords,
+    parse_feed,
+)
 
 
 SOURCE = {"id": "fixture-source", "language": "en"}
@@ -98,6 +108,113 @@ class FeedSummaryParsingTests(unittest.TestCase):
         </item></channel></rss>"""
         article = parse_feed(feed, SOURCE)[0]
         self.assertEqual(len(article["summary"]), MAX_DESCRIPTION)
+
+
+class AiFilterTests(unittest.TestCase):
+    def test_matches_explicit_ai_terms_only(self):
+        for text in (
+            "AI to C 不赚钱",
+            "OpenAI 发布 GPT-6.3",
+            "中国个人机器人，走向世界",
+            "大模型价格战",
+            "Anthropic 发布新模型",
+            "LLM 推理成本",
+        ):
+            with self.subTest(text=text):
+                self.assertTrue(matches_ai_keywords(text))
+        for text in (
+            "email and training",
+            "外贸第三城，易主了 硬科技时代已来",
+            "咖啡最新爆款来了",
+            "黄仁勋的去留 英伟达内控",
+        ):
+            with self.subTest(text=text):
+                self.assertFalse(matches_ai_keywords(text))
+
+    def test_36kr_filter_uses_short_summary_not_full_body(self):
+        feed = f"""<?xml version="1.0"?>
+        <rss version="2.0"><channel>
+          <item>
+            <title>咖啡最新爆款</title>
+            <link>https://36kr.com/p/coffee</link>
+            <pubDate>{RSS_DATE}</pubDate>
+            <summary>咖啡新品走红</summary>
+            <description><![CDATA[<p>这是一篇咖啡文章，正文顺带提到 AI 数据中心。</p>]]></description>
+          </item>
+          <item>
+            <title>OpenAI 发布新模型</title>
+            <link>https://36kr.com/p/ai</link>
+            <pubDate>{RSS_DATE}</pubDate>
+            <summary>大模型更新</summary>
+            <description><![CDATA[<p>正文。</p>]]></description>
+          </item>
+        </channel></rss>"""
+        source = {"id": "36kr", "language": "zh", "ai_only": True}
+        articles = parse_feed(feed, source)
+        self.assertEqual(len(articles), 2)
+        kept = filter_articles(articles, source)
+        self.assertEqual([article["title"] for article in kept], ["OpenAI 发布新模型"])
+        self.assertNotIn("_filter_text", kept[0])
+
+    def test_filter_runs_before_the_per_source_cap(self):
+        source = {
+            "id": "36kr", "name": "36氪", "feed_url": "https://example.com/36kr",
+            "language": "zh", "enabled": True, "ai_only": True,
+        }
+        items = [{
+            "source_id": "36kr", "title": "咖啡最新爆款", "summary": "咖啡",
+            "url": "https://36kr.com/p/coffee", "language": "zh",
+            "published_at": "2026-12-14T00:00:00Z", "_filter_text": "咖啡最新爆款 咖啡",
+        }]
+        items += [{
+            "source_id": "36kr", "title": f"AI 文章 {index}", "summary": "AI",
+            "url": f"https://36kr.com/p/{index}", "language": "zh",
+            "published_at": "2026-12-14T00:00:00Z", "_filter_text": f"AI 文章 {index} AI",
+        } for index in range(20)]
+        with patch("collect.fetch", return_value=items), patch("builtins.print"):
+            collected, checks = collect_source_checks([source])
+        self.assertEqual(len(collected), MAX_PER_SOURCE)
+        self.assertTrue(all("AI" in article["title"] for article in collected))
+        self.assertEqual(checks[0]["status"], "success")
+        self.assertEqual(checks[0]["article_count"], MAX_PER_SOURCE)
+
+    def test_filtered_empty_feed_is_a_success(self):
+        source = {
+            "id": "36kr", "name": "36氪", "feed_url": "https://example.com/36kr",
+            "language": "zh", "enabled": True, "ai_only": True,
+        }
+        items = [{
+            "source_id": "36kr", "title": "咖啡最新爆款", "summary": "咖啡",
+            "url": "https://36kr.com/p/coffee", "language": "zh",
+            "published_at": "2026-12-14T00:00:00Z", "_filter_text": "咖啡最新爆款 咖啡",
+        }]
+        with patch("collect.fetch", return_value=items), patch("builtins.print"):
+            collected, checks = collect_source_checks([source])
+        self.assertEqual(collected, [])
+        self.assertEqual(checks[0]["status"], "success")
+        self.assertIsNone(checks[0]["error_code"])
+        self.assertEqual(checks[0]["article_count"], 0)
+
+    def test_36kr_source_declares_ai_only(self):
+        sources = json.loads((ROOT / "sources.json").read_text(encoding="utf-8"))
+        source = next(row for row in sources if row["id"] == "36kr")
+        self.assertTrue(source.get("ai_only"))
+        self.assertGreaterEqual(source.get("max_articles", 0), 20)
+
+    def test_source_max_articles_overrides_default(self):
+        source = {
+            "id": "36kr", "name": "36氪", "feed_url": "https://example.com/36kr",
+            "language": "zh", "enabled": True, "ai_only": True, "max_articles": 3,
+        }
+        items = [{
+            "source_id": "36kr", "title": f"AI 文章 {index}", "summary": "AI",
+            "url": f"https://36kr.com/p/{index}", "language": "zh",
+            "published_at": "2026-12-14T00:00:00Z", "_filter_text": f"AI 文章 {index} AI",
+        } for index in range(5)]
+        with patch("collect.fetch", return_value=items), patch("builtins.print"):
+            collected, checks = collect_source_checks([source])
+        self.assertEqual(len(collected), 3)
+        self.assertEqual(checks[0]["article_count"], 3)
 
 
 class ArxivCollectionTests(unittest.TestCase):

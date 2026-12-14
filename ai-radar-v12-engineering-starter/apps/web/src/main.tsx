@@ -2,9 +2,9 @@ import { TopicBoard } from './topic-board';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import './style.css';
-import './radar.css';
 import { DailyKeywords } from './daily-keywords';
+import './mono.css';
+import { Signal,Theme,Mark } from './visuals';
 
 type Article = {
   id: string;
@@ -54,7 +54,7 @@ type RadarView = keyof typeof panelPaths;
 function currentView(): RadarView | null {
   if (/^\/topics\/?$/.test(window.location.pathname)) return 'topics';
   return (Object.keys(panelPaths) as RadarView[]).find(key =>
-    panelPaths[key] === window.location.pathname + window.location.hash) ?? null;
+    panelPaths[key] === window.location.pathname + window.location.hash) ?? (window.location.hash === "#intro" ? null : "overview");
 }
 
 function RadarOpening({ lead, onOpen }: { lead: Article | undefined; onOpen: () => void }) {
@@ -100,14 +100,14 @@ function ArticleCard({ article, source, saved, onSave }: { article: Article; sou
   return <article className="article-card">
     <div className="article-main">
       <h3 className="article-heading"><a className="article-title" href={article.url} target="_blank" rel="noopener noreferrer">{article.title}</a></h3>
-      <p className="article-summary">{article.summary || '原始信息源未提供摘要。'}</p>
+      {article.summary && article.summary!==article.title && <p className="article-summary">{article.summary}</p>}
       <div className="article-meta">
         <span>{source}</span>
         {article.language && <span>{article.language === 'zh' ? '中文' : article.language.toUpperCase()}</span>}
         <time dateTime={article.published_at}>{dateFormat.format(new Date(article.published_at))}</time>
       </div>
     </div>
-    <button type="button" className={saved ? 'save-button saved' : 'save-button'} aria-label={`收藏 ${article.title}`} aria-pressed={saved} onClick={onSave}>{saved ? '★' : '☆'}</button>
+    <button type="button" className={saved ? 'save-button saved' : 'save-button'} aria-label={`收藏 ${article.title}`} aria-pressed={saved} onClick={onSave}><svg width="19" height="21" viewBox="0 0 20 22" fill={saved?'currentColor':'none'} stroke="currentColor" strokeWidth="1.55"><path d="M4 3h12v16l-6-4-6 4z" strokeLinejoin="round"/></svg></button>
   </article>;
 }
 
@@ -234,10 +234,10 @@ function App() {
   }
   const rankedSources = [...sourceCounts].sort((a, b) => b[1] - a[1]);
 
-  return <div ref={view}>
+  return <div ref={view}><Theme/>
     {!activeView ? <RadarOpening lead={articles[0]} onOpen={() => void openReport()}/> : <div className="app-shell radar-report">
     <aside className="sidebar">
-      <div className="brand"><div className="brand-mark" aria-hidden="true">✦</div><div><strong>AI RADAR</strong><small>V1.2 PREVIEW</small></div></div>
+      <div className="brand"><Mark/><div><strong>AI RADAR</strong></div></div>
       <nav className="main-nav" aria-label="资讯视图">
         <button type="button" className={activeView === 'overview' ? 'nav-item active' : 'nav-item'} aria-pressed={activeView === 'overview'} onClick={() => openView('overview')}>情报总览</button>
         <button type="button" className={activeView === 'saved' ? 'nav-item active' : 'nav-item'} aria-pressed={activeView === 'saved'} onClick={() => openView('saved')}>收藏</button>
@@ -250,13 +250,16 @@ function App() {
       {activeView === 'topics' ? <TopicBoard/> : activeView === 'keywords' ? <DailyKeywords/> :
       <div className="page-content live-page">
         <header className="page-heading">
-          <div><h1 id="radar-report-title" tabIndex={-1}>Radar Report</h1><p>资讯通过基础质量校验后自动展示；重大事件与专题研究仍由人工精选。</p></div>
+          <Signal/>
+          <div className="hero-text"><div className="kicker"><i/> {onlySaved?'SAVED STORIES':'RADAR REPORT'}</div>
+          <h1 id="radar-report-title" tabIndex={-1}>{onlySaved?'我的收藏':'AI 行业情报'}</h1>
+          <p>{feed.status==='ready'?<><b>{onlySaved?filtered.length:articles.length}</b> 篇资讯　 /　 <b>{rankedSources.length}</b> 个来源</>:'情报总览'}</p></div>
         </header>
         <div className="radar-report-grid">
         <section className="panel feed-panel" aria-labelledby="feed-heading" aria-busy={feed.status === 'loading'}>
-          <div className="panel-heading"><div><h2 id="feed-heading">{onlySaved ? '已收藏资讯' : '最新行业资讯'}</h2><p>自动采集 · 基础质量校验 · 来源原始摘要（AI 深度解读后续接入）</p></div><button type="button" className="secondary-button" onClick={() => setAttempt(value => value + 1)} disabled={feed.status === 'loading'}>立即刷新</button></div>
+          <div className="panel-heading"><div><h2 id="feed-heading">{onlySaved ? '已收藏资讯' : '最新行业资讯'}</h2><p></p></div><button type="button" className="secondary-button" onClick={() => setAttempt(value => value + 1)} disabled={feed.status === 'loading'}>↻　刷新</button></div>
           <div className="filter-area live-filters">
-            <label className="search-box"><span aria-hidden="true">⌕</span><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="搜索标题、摘要或来源" aria-label="搜索资讯"/></label>
+            <label className="search-box"><span aria-hidden="true"><svg width="17" height="17" viewBox="0 0 20 20" stroke="currentColor" strokeWidth="1.6" fill="none"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg></span><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="搜索标题、摘要或来源" aria-label="搜索资讯"/></label>
             <select value={language} onChange={event => setLanguage(event.target.value)} aria-label="语言筛选">
               <option value="all">全部语言</option><option value="zh">中文资讯</option><option value="en">英文资讯</option>
             </select>
