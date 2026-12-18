@@ -4,16 +4,20 @@ This is a **staging-only** collection pipeline. It uses free, publicly accessibl
 
 ## Included files
 
-- `sources.json` configures OpenAI, Google DeepMind, Hugging Face and the five arXiv RSS feeds `cs.CV`, `cs.RO`, `cs.LG`, `cs.AI` and `cs.CL`.
+- `sources.json` configures OpenAI, Google DeepMind, Hugging Face, the five arXiv RSS feeds `cs.CV`, `cs.RO`, `cs.LG`, `cs.AI` and `cs.CL`, 雷峰网 AI, 量子位 and 36氪.
 - `collect.py`: Python standard-library RSS/Atom collector; dry-run by default.
 - `arxiv_research.py` extracts RSS research metadata, merges arXiv records and applies topic keywords.
 - `/.github/workflows/collect-ai-v12.yml`: GitHub Action at the **repository root**, manually runnable and scheduled every six hours in UTC.
 
 ## arXiv metadata and research triage
 
-The collector reads up to 15 valid entries per feed per run. arXiv feeds cover daily announcements, including cross-listings and replacements. They can be empty on weekends or holidays. A failed feed is logged and the other feeds continue. See the [arXiv RSS specification](https://info.arxiv.org/help/rss_specifications.html).
+The collector reads each feed and keeps up to 15 valid entries per source per run. 36氪 uses a 30-entry cap because its full-site feed is filtered first. arXiv feeds cover daily announcements, including cross-listings and replacements. They can be empty on weekends or holidays. A failed feed is logged and the other feeds continue. See the [arXiv RSS specification](https://info.arxiv.org/help/rss_specifications.html).
 
 Each paper is keyed by its versionless arXiv ID. Its canonical `https://arxiv.org/abs/<id>` URL is used for ingest and across runs. When the same paper is collected multiple times in a run, the newest explicit version wins, followed by a copy with an abstract and then configuration order. The existing `arxiv-cs-ai` source ID is retained. Earlier D1 rows with the same canonical URL are already covered by the Worker's URL hash and unique constraint. Earlier rows with URL aliases or version suffixes may coexist until a separately reviewed cleanup. The current insert-only ingest also keeps previously stored summaries and source IDs on retries or replacements.
+
+## 36氪 AI filter
+
+The 36氪 feed is the full-site feed, so it mixes AI coverage with general business news. Sources with `ai_only: true` keep an article only when its title or short `<summary>` matches an explicit AI term; the full article body is not used, because a passing AI mention would otherwise pull in unrelated stories. Broad terms such as 英伟达/台积电/芯片 are intentionally omitted to keep financing and governance stories out. `max_articles` can override the default 15-entry cap after filtering; 36氪 uses 30.
 
 The run writes two JSON files.
 

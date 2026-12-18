@@ -30,6 +30,29 @@ MAX_DESCRIPTION = 1200
 MAX_INGEST_ARTICLES = 100
 MAX_INGEST_BYTES = 250_000
 
+# 36氪's full-site feed mixes AI coverage with general business news. Match only
+# explicit AI terms; broad company names (英伟达/台积电/芯片) are intentionally
+# omitted so financing or governance stories do not slip into the feed.
+AI_KEYWORDS = (
+    "人工智能", "AI", "AGI", "AIGC", "生成式", "大模型", "大语言模型", "基础模型",
+    "基座模型", "视频模型", "世界模型", "推理模型", "开源模型", "多模态",
+    "机器学习", "深度学习", "神经网络", "智能体", "Agent", "Agentic", "MCP", "RAG",
+    "LLM", "Transformer", "扩散模型", "3D重建", "三维重建", "NeRF",
+    "RLHF", "LoRA", "GenAI", "Fine-tuning",
+    "提示词", "微调", "模型训练", "模型推理", "模型能力", "模型发布",
+    "机器人", "人形机器人", "具身智能", "空间智能", "空间计算",
+    "自动驾驶", "智能驾驶", "激光雷达",
+    "算力", "AI芯片",
+    "OpenAI", "Anthropic", "Claude", "ChatGPT", "GPT", "Gemini", "DeepSeek",
+    "Qwen", "Llama", "Mistral", "MiniMax", "Sora", "Midjourney",
+    "Stable Diffusion", "Copilot", "Cursor", "Hugging Face", "DeepMind",
+    "xAI", "Grok", "Perplexity", "Kimi", "豆包", "通义", "文心", "混元",
+    "智谱", "月之暗面", "零一万物", "百川", "阶跃", "商汤", "科大讯飞", "宇树",
+    "文生图", "文生视频", "图生视频", "视频生成", "图像生成", "3D生成", "数字人",
+    "语音识别", "语音合成", "计算机视觉", "自然语言处理", "强化学习", "知识图谱",
+    "智慧零售", "推荐算法",
+)
+
 
 class TextOnly(HTMLParser):
     # Block elements need a separator; inline elements must not introduce one.
@@ -120,6 +143,36 @@ def ingest_text(value, limit):
     return value.encode("utf-16-le")[:limit * 2].decode("utf-16-le", errors="ignore")
 
 
+def matches_ai_keywords(text):
+    """Return True when text contains an explicit AI term.
+
+    ASCII terms use word boundaries so "email" and "training" do not match "AI".
+    """
+    folded = (text or "").casefold()
+    for keyword in AI_KEYWORDS:
+        needle = keyword.casefold()
+        if needle.isascii():
+            if re.search(rf"(?<![a-z0-9]){re.escape(needle)}(?:s)?(?![a-z0-9])", folded):
+                return True
+        elif needle in folded:
+            return True
+    return False
+
+
+def filter_articles(items, source):
+    """Apply a source's `ai_only` rule before the per-source cap."""
+    if not source.get("ai_only"):
+        return items
+    kept = []
+    for article in items:
+        text = article.pop("_filter_text", "")
+        if not text:
+            text = f"{article['title']} {article['summary'][:160]}"
+        if matches_ai_keywords(text):
+            kept.append(article)
+    return kept
+
+
 def parse_feed(data, source):
     root = ET.fromstring(data)
     ns = "{http://www.w3.org/2005/Atom}"
@@ -148,6 +201,7 @@ def parse_feed(data, source):
                     "description",
                     "{http://purl.org/rss/1.0/modules/content/}encoded",
                 ]),
+                "dek": get_text(item, ["summary"]),
                 "url": get_text(item, ["link"]),
                 "published_at": get_text(item, [
                     "pubDate",
@@ -187,9 +241,10 @@ def parse_feed(data, source):
             article["url"] = "https://arxiv.org/abs/" + research["arxiv_id"]
             article["summary"] = ingest_text(research["abstract"], MAX_DESCRIPTION)
             article["research"] = research
+        if source.get("ai_only"):
+            filter_summary = item.get("dek") or item["summary"][:160]
+            article["_filter_text"] = f"{title} {filter_summary}"
         cleaned.append(article)
-        if len(cleaned) >= MAX_PER_SOURCE:
-            break
     return cleaned
 
 
@@ -235,10 +290,13 @@ def collect_source_checks(sources):
     for source in sources:
         if not source["enabled"]:
             continue
+        raw_items = []
         items = []
         try:
-            items = fetch(source)
-            error = None if items else "empty_feed"
+            raw_items = fetch(source)
+            limit = source.get("max_articles", MAX_PER_SOURCE)
+            items = filter_articles(raw_items, source)[:limit]
+            error = None if raw_items else "empty_feed"
         except (ET.ParseError, ValueError):
             error = "invalid_feed"
         except (urllib.error.URLError, TimeoutError, OSError):
@@ -254,7 +312,8 @@ def collect_source_checks(sources):
         if error:
             print(f"WARN {source['id']}: {error}", file=sys.stderr)
         else:
-            print(f"OK {source['id']}: {len(items)} articles")
+            suffix = f" (from {len(raw_items)})" if source.get("ai_only") else ""
+            print(f"OK {source['id']}: {len(items)} articles{suffix}")
     return articles, checks
 
 

@@ -63,7 +63,10 @@ def merge_articles(articles):
     by_url = {}
     observations = {}
     for item in articles:
-        article = {key: value for key, value in item.items() if key != "research"}
+        article = {
+            key: value for key, value in item.items()
+            if key != "research" and not key.startswith("_")
+        }
         url = article["url"]
         research = item.get("research")
         if research is None:

@@ -79,6 +79,8 @@
     "name": "36氪",
     "feed_url": "https://www.36kr.com/feed-article",
     "language": "zh",
+    "ai_only": true,
+    "max_articles": 30,
     "enabled": true
   },
   {
