@@ -1,0 +1,1591 @@
+{
+  "collected_at": "2026-12-26",
+  "batch": "supplement-01-agent-engineering",
+  "status": "imported-local-d1",
+  "scope": [
+    "基础模型与推理",
+    "Agent 工程与设计模式",
+    "协议、标准与治理",
+    "框架、运行时与产品",
+    "记忆检索、评测与安全"
+  ],
+  "candidate_count": 75,
+  "methodology": "以官方工程博客、官方文档、原始论文与高星开源项目 README 为主，辅以领域专家综述。补的是概念谱系与产品类型，而非新闻热度。appeared_on 是该概念/技术/产品的代表性公开信号日；只掌握月份的产品采用当月中位15日并由 date_note 标注。",
+  "candidates": [
+    {
+      "name": "Tool Use",
+      "category": "concept",
+      "appeared_on": "2022-10-06",
+      "importance": 96,
+      "group": "基础模型与推理",
+      "summary": "让语言模型不止生成文本，而是调用搜索、代码执行、API、文件系统等外部工具来获取信息或改变环境。ReAct 把推理与行动交错起来，OpenAI 随后将函数调用产品化；工具设计、错误处理和权限边界已成为 Agent 工程的核心能力。",
+      "attributes": [
+        "Tool Use",
+        "Agents",
+        "Reasoning",
+        "Function Calling",
+        "Planning"
+      ],
+      "evidence": [
+        {
+          "title": "ReAct: Synergizing Reasoning and Acting in Language Models (arXiv 2022)",
+          "url": "https://arxiv.org/abs/2210.03629"
+        }
+      ]
+    },
+    {
+      "name": "RAG",
+      "category": "technology",
+      "appeared_on": "2020-05-22",
+      "importance": 98,
+      "group": "基础模型与推理",
+      "summary": "Retrieval-Augmented Generation，检索增强生成。在生成答案前从外部语料检索相关片段，把参数化记忆与非参数化知识结合，降低幻觉并让答案可追溯。它开启了企业知识库、向量检索与后续 GraphRAG、Agentic RAG 的整条技术谱系。",
+      "attributes": [
+        "RAG",
+        "Retrieval",
+        "Memory",
+        "Knowledge Management"
+      ],
+      "evidence": [
+        {
+          "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks (2020)",
+          "url": "https://arxiv.org/abs/2005.11401"
+        }
+      ]
+    },
+    {
+      "name": "Chain-of-Thought",
+      "category": "concept",
+      "appeared_on": "2022-01-28",
+      "importance": 94,
+      "group": "基础模型与推理",
+      "summary": "思维链提示。通过让模型显式生成中间推理步骤，再给出最终答案，显著提升多步算术、常识和符号推理表现。后续推理模型把这种慢思考内化进训练与测试时计算，是从提示技巧到推理能力的关键概念。",
+      "attributes": [
+        "Reasoning",
+        "Prompting",
+        "LLM",
+        "Research"
+      ],
+      "evidence": [
+        {
+          "title": "Chain-of-Thought Prompting Elicits Reasoning in Large Language Models (2022)",
+          "url": "https://arxiv.org/abs/2201.11903"
+        }
+      ]
+    },
+    {
+      "name": "ReAct",
+      "category": "concept",
+      "appeared_on": "2022-10-06",
+      "importance": 97,
+      "group": "基础模型与推理",
+      "summary": "Reason + Act：让模型交替产生推理轨迹与外部行动，观察工具返回结果后再决定下一步。它把 Chain-of-Thought、规划与工具调用合为 Agent 的基本循环，是后续几乎所有工具型 Agent 与函数调用系统的思想原型。",
+      "attributes": [
+        "Reasoning",
+        "Tool Use",
+        "Agents",
+        "Planning",
+        "Research"
+      ],
+      "evidence": [
+        {
+          "title": "ReAct: Synergizing Reasoning and Acting in Language Models (2022)",
+          "url": "https://arxiv.org/abs/2210.03629"
+        }
+      ]
+    },
+    {
+      "name": "Function Calling",
+      "category": "technology",
+      "appeared_on": "2023-06-13",
+      "importance": 96,
+      "group": "基础模型与推理",
+      "summary": "函数调用 / 工具调用：模型按 JSON Schema 输出结构化的工具名称与参数，应用执行函数并把结果回传模型继续推理。OpenAI 在 2023 年 6 月把它产品化，让模型可靠连接外部 API，成为 Toolformer 思路的主流工程接口，也是 MCP 之前 Agent 工具生态的基础。",
+      "attributes": [
+        "Tool Use",
+        "Structured Output",
+        "OpenAI",
+        "API"
+      ],
+      "evidence": [
+        {
+          "title": "OpenAI: Function calling and other API updates (2023-06-13)",
+          "url": "https://openai.com/index/function-calling-and-other-api-updates/"
+        }
+      ]
+    },
+    {
+      "name": "Reflexion",
+      "category": "concept",
+      "appeared_on": "2023-03-20",
+      "importance": 82,
+      "group": "基础模型与推理",
+      "summary": "神经 Agent 的语言反馈式自我反思框架：失败后把口头反馈写入情景记忆，在下一次尝试中调整计划，而不更新模型权重。它把 Reflection 变成可复用的 Agent 改进机制，影响后续自我修正与 evaluator loops。",
+      "attributes": [
+        "Agents",
+        "Reflection",
+        "Memory",
+        "Research"
+      ],
+      "evidence": [
+        {
+          "title": "Reflexion: Language Agents with Verbal Reinforcement Learning (2023)",
+          "url": "https://arxiv.org/abs/2303.11366"
+        }
+      ]
+    },
+    {
+      "name": "Tree-of-Thoughts",
+      "category": "concept",
+      "appeared_on": "2023-05-17",
+      "importance": 84,
+      "group": "基础模型与推理",
+      "summary": "思维树：把线性思维链扩展为可分支、可回溯的搜索树，生成多个候选思路并用启发式评估、BFS/DFS 探索。它强调推理时搜索与规划，是从 Chain-of-Thought 到 test-time compute 的重要过渡。",
+      "attributes": [
+        "Reasoning",
+        "Planning",
+        "Prompting",
+        "Research"
+      ],
+      "evidence": [
+        {
+          "title": "Tree of Thoughts: Deliberate Problem Solving with Large Language Models (2023)",
+          "url": "https://arxiv.org/abs/2305.10601"
+        }
+      ]
+    },
+    {
+      "name": "Generative Agents",
+      "category": "concept",
+      "appeared_on": "2023-04-07",
+      "importance": 80,
+      "group": "基础模型与推理",
+      "summary": "生成式智能体：斯坦福小镇用记忆流、周期性反思和计划生成驱动 25 个可信的虚拟居民行为。它证明 LLM 加上持续记忆、反思、社会关系与目标规划能产生长期一致的行为，是 Agent 记忆和生活模拟研究的标志性工作。",
+      "attributes": [
+        "Agents",
+        "Memory",
+        "Simulation",
+        "Planning",
+        "Research"
+      ],
+      "evidence": [
+        {
+          "title": "Generative Agents: Interactive Simulacra of Human Behavior (2023)",
+          "url": "https://arxiv.org/abs/2304.03442"
+        }
+      ]
+    },
+    {
+      "name": "RLHF",
+      "category": "technology",
+      "appeared_on": "2022-03-04",
+      "importance": 90,
+      "group": "基础模型与推理",
+      "summary": "Reinforcement Learning from Human Feedback，基于人类反馈的强化学习。先训练奖励模型学习人类偏好，再用强化学习优化语言模型；InstructGPT 证明较小模型经对齐后能更符合指令，是 ChatGPT 得以实用化的关键训练技术。",
+      "attributes": [
+        "Alignment",
+        "Reinforcement Learning",
+        "OpenAI",
+        "Research"
+      ],
+      "evidence": [
+        {
+          "title": "Training language models to follow instructions with human feedback (InstructGPT, 2022)",
+          "url": "https://arxiv.org/abs/2203.02155"
+        }
+      ]
+    },
+    {
+      "name": "DPO",
+      "category": "technology",
+      "appeared_on": "2023-05-29",
+      "importance": 84,
+      "group": "基础模型与推理",
+      "summary": "Direct Preference Optimization，直接偏好优化。把 RLHF 的奖励建模与策略优化改写为直接在偏好对上的分类式损失，不再单独训练奖励模型或运行复杂的在线 RL，降低对齐成本，成为开源模型后训练的主流方法之一。",
+      "attributes": [
+        "Alignment",
+        "Post-training",
+        "Fine-tuning",
+        "Research"
+      ],
+      "evidence": [
+        {
+          "title": "Direct Preference Optimization: Your Language Model is Secretly a Reward Model (2023)",
+          "url": "https://arxiv.org/abs/2305.18290"
+        }
+      ]
+    },
+    {
+      "name": "LoRA",
+      "category": "technology",
+      "appeared_on": "2021-06-17",
+      "importance": 86,
+      "group": "基础模型与推理",
+      "summary": "Low-Rank Adaptation：冻结预训练权重，只向 Transformer 层注入低秩可训练矩阵，以很少参数量完成高效微调。它使消费级显卡微调大模型和大量社区适配器生态成为可能，是开放权重模型繁荣的重要基础设施。",
+      "attributes": [
+        "Fine-tuning",
+        "Open Source",
+        "Efficient AI",
+        "Foundation"
+      ],
+      "evidence": [
+        {
+          "title": "LoRA: Low-Rank Adaptation of Large Language Models (2021)",
+          "url": "https://arxiv.org/abs/2106.09685"
+        }
+      ]
+    },
+    {
+      "name": "Instruction Tuning",
+      "category": "technology",
+      "appeared_on": "2021-09-02",
+      "importance": 78,
+      "group": "基础模型与推理",
+      "summary": "指令微调：把大量任务统一写成自然语言指令—响应对来训练模型，让模型学会遵循未见过的任务描述。Google FLAN 展示多任务指令数据可提升零样本泛化，是从预训练语言模型走向通用助手的训练范式。",
+      "attributes": [
+        "Fine-tuning",
+        "LLM",
+        "Google",
+        "Prompting"
+      ],
+      "evidence": [
+        {
+          "title": "Finetuned Language Models Are Zero-Shot Learners (FLAN, 2021)",
+          "url": "https://arxiv.org/abs/2109.01652"
+        }
+      ]
+    },
+    {
+      "name": "FlashAttention",
+      "category": "technology",
+      "appeared_on": "2022-05-27",
+      "importance": 80,
+      "group": "基础模型与推理",
+      "summary": "面向 GPU 的 IO 感知精确注意力算法：用分块与重计算避免在显存中反复读写大规模注意力矩阵，显著加速长序列训练与推理。它让长上下文模型在工程上更可行，也是现代推理与训练栈的基础组件。",
+      "attributes": [
+        "Transformer",
+        "GPU",
+        "Efficient AI",
+        "Long Context"
+      ],
+      "evidence": [
+        {
+          "title": "FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness (2022)",
+          "url": "https://arxiv.org/abs/2205.14135"
+        }
+      ]
+    },
+    {
+      "name": "Test-Time Scaling",
+      "category": "concept",
+      "appeared_on": "2024-09-12",
+      "importance": 90,
+      "group": "基础模型与推理",
+      "summary": "测试时扩展：在推理阶段投入更多计算，让模型花更长时间思考、生成更长的推理链或做搜索，从而提升复杂任务表现。OpenAI o1 把 RL 训练的推理与推理时算力推到中心，形成预训练扩展之外的新 Scaling Law。",
+      "attributes": [
+        "Reasoning",
+        "Inference",
+        "Test-time Compute",
+        "OpenAI"
+      ],
+      "evidence": [
+        {
+          "title": "OpenAI: Learning to reason with LLMs / o1 (2024-09-12)",
+          "url": "https://openai.com/index/learning-to-reason-with-llms/"
+        }
+      ]
+    },
+    {
+      "name": "Agentic AI",
+      "category": "concept",
+      "appeared_on": "2024-12-19",
+      "importance": 95,
+      "group": "基础模型与推理",
+      "summary": "智能体式 AI 的总称：系统不只回答单轮问题，而是由 LLM 自主决定过程、调用工具、观察结果并迭代直到完成目标。Anthropic 区分预定义代码路径的 workflow 与模型动态控制流程的 agent，二者共同构成 agentic systems；Agentic AI 已成为应用层最核心的范式之一。",
+      "attributes": [
+        "Agents",
+        "Agentic",
+        "Autonomous",
+        "AI Native"
+      ],
+      "evidence": [
+        {
+          "title": "Anthropic: Building effective AI agents (2024-12-19)",
+          "url": "https://www.anthropic.com/research/building-effective-agents"
+        }
+      ]
+    },
+    {
+      "name": "Coding Agent",
+      "category": "concept",
+      "appeared_on": "2024-03-12",
+      "importance": 94,
+      "group": "基础模型与推理",
+      "summary": "编程智能体：能读懂代码库、制定修改计划、编辑文件、执行终端命令、运行测试并根据报错迭代的 Agent。从 Devin、Claude Code、Codex 到 OpenHands，它是自主 Agent 最快形成真实生产力和商业市场的品类，也因 SWE-bench 成为评测焦点。",
+      "attributes": [
+        "Coding Agent",
+        "Autonomous",
+        "Software Engineering",
+        "Agents"
+      ],
+      "evidence": [
+        {
+          "title": "Cognition: Introducing Devin, the first AI software engineer (2024-03)",
+          "url": "https://cognition.ai/blog/introducing-devin"
+        }
+      ]
+    },
+    {
+      "name": "Multi-Agent System",
+      "category": "concept",
+      "appeared_on": "2023-08-16",
+      "importance": 93,
+      "group": "基础模型与推理",
+      "summary": "多智能体系统：把任务分配给多个具备不同角色、工具或上下文的 Agent，通过对话、交接、编排或竞争实现超过单体能力的协作。AutoGen、CAMEL、MetaGPT 等把它变成 LLM 应用的重要架构，但通信成本、错误传播与评测仍具挑战。",
+      "attributes": [
+        "Multi-Agent",
+        "Orchestration",
+        "Agents",
+        "Research"
+      ],
+      "evidence": [
+        {
+          "title": "AutoGen: Enabling Next-Gen LLM Applications via Multi-Agent Conversation (2023)",
+          "url": "https://arxiv.org/abs/2308.08155"
+        }
+      ]
+    },
+    {
+      "name": "Workflows vs. Agents",
+      "category": "concept",
+      "appeared_on": "2024-12-19",
+      "importance": 88,
+      "group": "Agent 工程与设计模式",
+      "summary": "Anthropic 提出的架构分界：Workflow 由预定义代码路径编排 LLM 与工具，可预测、易调试；Agent 则由模型动态决定自身流程和工具使用。实践建议从最简单、可组合的 pattern 开始，只有在任务需要灵活性时才增加自主性。",
+      "attributes": [
+        "Agents",
+        "Workflow",
+        "Architecture",
+        "Orchestration"
+      ],
+      "evidence": [
+        {
+          "title": "Anthropic: Building effective AI agents",
+          "url": "https://www.anthropic.com/research/building-effective-agents"
+        }
+      ]
+    },
+    {
+      "name": "Prompt Chaining",
+      "category": "concept",
+      "appeared_on": "2024-12-19",
+      "importance": 82,
+      "group": "Agent 工程与设计模式",
+      "summary": "提示链：把一个任务确定性地拆成多步，每次 LLM 调用处理上一步输出，中间可插入程序校验或门控。适合可清晰分解为固定顺序子任务的场景，以延迟换取更高准确率。它是 Anthropic 五种可组合工作流模式之一。",
+      "attributes": [
+        "Workflow",
+        "Prompting",
+        "Orchestration"
+      ],
+      "evidence": [
+        {
+          "title": "Anthropic: Building effective AI agents — Prompt chaining",
+          "url": "https://www.anthropic.com/research/building-effective-agents"
+        }
+      ]
+    },
+    {
+      "name": "LLM Routing",
+      "category": "concept",
+      "appeared_on": "2024-12-19",
+      "importance": 88,
+      "group": "Agent 工程与设计模式",
+      "summary": "模型路由：先分类或评估输入，再把它交给最合适的模型、提示模板或下游流程。可把简单请求路由给便宜模型、困难任务交给强模型，兼顾质量、延迟和成本；Router、MoE 与 OpenRouter 等产品把这一模式从工作流推向模型与平台层。",
+      "attributes": [
+        "Orchestration",
+        "Routing",
+        "Cost",
+        "Workflow"
+      ],
+      "evidence": [
+        {
+          "title": "Anthropic: Building effective AI agents — Routing",
+          "url": "https://www.anthropic.com/research/building-effective-agents"
+        }
+      ]
+    },
+    {
+      "name": "Parallelization",
+      "category": "concept",
+      "appeared_on": "2024-12-19",
+      "importance": 76,
+      "group": "Agent 工程与设计模式",
+      "summary": "并行化：把任务拆成可独立运行的 LLM 调用，或让同一任务并行生成多次后再投票/聚合。适合可切分的独立子任务或需要多视角提高置信度的场景，以更多 token 换取延迟降低与覆盖度。",
+      "attributes": [
+        "Orchestration",
+        "Latency",
+        "Workflow"
+      ],
+      "evidence": [
+        {
+          "title": "Anthropic: Building effective AI agents — Parallelization",
+          "url": "https://www.anthropic.com/research/building-effective-agents"
+        }
+      ]
+    },
+    {
+      "name": "Orchestrator-Workers",
+      "category": "concept",
+      "appeared_on": "2024-12-19",
+      "importance": 92,
+      "group": "Agent 工程与设计模式",
+      "summary": "编排者—工作者模式：中心编排 Agent 根据任务动态拆解子任务，把不同子任务交给多个专门 Worker，再综合其结果。与静态并行的区别是子任务并非预先写死，适合无法预测步骤数量的复杂任务，也是多智能体 manager pattern 的原型。",
+      "attributes": [
+        "Orchestration",
+        "Multi-Agent",
+        "Planning",
+        "Delegation"
+      ],
+      "evidence": [
+        {
+          "title": "Anthropic: Building effective AI agents — Orchestrator-workers",
+          "url": "https://www.anthropic.com/research/building-effective-agents"
+        }
+      ]
+    },
+    {
+      "name": "Evaluator-Optimizer",
+      "category": "concept",
+      "appeared_on": "2024-12-19",
+      "importance": 84,
+      "group": "Agent 工程与设计模式",
+      "summary": "评估者—优化者：一个 LLM 生成候选答案，另一个按明确标准评估并给反馈，循环迭代直到通过。它对应生成器—评论者或 Actor-Critic 式自改进，适合有清晰质量标准且迭代能明显改进的任务。",
+      "attributes": [
+        "Workflow",
+        "Reflection",
+        "Evaluation",
+        "Orchestration"
+      ],
+      "evidence": [
+        {
+          "title": "Anthropic: Building effective AI agents — Evaluator-optimizer",
+          "url": "https://www.anthropic.com/research/building-effective-agents"
+        }
+      ]
+    },
+    {
+      "name": "Agent-Computer Interface",
+      "category": "concept",
+      "appeared_on": "2024-12-19",
+      "importance": 86,
+      "group": "Agent 工程与设计模式",
+      "summary": "Agent-Computer Interface，简称 ACI。Anthropic 强调工具与环境的接口应像为人设计 UI 一样为模型设计：名称与参数清晰、格式自然、留有足够 token 试错，并保留错误信息。SWE-agent 等研究表明好的 ACI 能显著提升 Agent 的可靠性和任务成功率。",
+      "attributes": [
+        "Agents",
+        "Tool Use",
+        "UX",
+        "Software Engineering"
+      ],
+      "evidence": [
+        {
+          "title": "Anthropic: Building effective AI agents — Agent-computer interfaces",
+          "url": "https://www.anthropic.com/research/building-effective-agents"
+        }
+      ]
+    },
+    {
+      "name": "Agent Loop",
+      "category": "concept",
+      "appeared_on": "2025-09-29",
+      "importance": 96,
+      "group": "Agent 工程与设计模式",
+      "summary": "Agent 循环：Claude Agent SDK 总结的核心运行逻辑——收集上下文（gather context）→采取行动（take action）→验证结果（verify work）→重复，直到目标完成或需要人介入。Agent harness 围绕这个循环提供工具、状态、权限与错误处理，是从一次性模型调用迈向持续自主工作的最小单元。",
+      "attributes": [
+        "Agents",
+        "Agent Runtime",
+        "Tool Use",
+        "Planning"
+      ],
+      "evidence": [
+        {
+          "title": "Anthropic: Building agents with the Claude Agent SDK (2025-09-29)",
+          "url": "https://claude.com/blog/building-agents-with-the-claude-agent-sdk"
+        }
+      ]
+    },
+    {
+      "name": "Harness Engineering",
+      "category": "concept",
+      "appeared_on": "2025-11-26",
+      "importance": 97,
+      "group": "Agent 工程与设计模式",
+      "summary": "驾驭工程 / Harness Engineering：不只要写好提示词或上下文，还要为长时间运行的 Agent 设计整套外部控制结构。Anthropic 的实践用 initializer agent 建立环境、coding agent 逐步推进、进度文件与 git 记录跨会话交接来管理多上下文窗口，说明同一模型的真实效果高度取决于 harness 设计。",
+      "attributes": [
+        "Agents",
+        "Agent Runtime",
+        "Context Engineering",
+        "Long-horizon",
+        "Software Engineering"
+      ],
+      "evidence": [
+        {
+          "title": "Anthropic: Effective harnesses for long-running agents (2025-11-26)",
+          "url": "https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents"
+        }
+      ]
+    },
+    {
+      "name": "Context Rot",
+      "category": "concept",
+      "appeared_on": "2025-09-29",
+      "importance": 86,
+      "group": "Agent 工程与设计模式",
+      "summary": "上下文腐化：随着上下文 token 增长，模型从中准确回忆和推理的能力会下降，并非只要窗口装得下就等效。长对话、工具输出和推理累积会引入噪声与过时信息，因此需要压缩、隔离、按需检索和清除无效内容，而不是无限堆上下文。",
+      "attributes": [
+        "Context Engineering",
+        "Long Context",
+        "Evaluation",
+        "Memory"
+      ],
+      "evidence": [
+        {
+          "title": "Anthropic: Effective context engineering for AI agents (2025-09-29)",
+          "url": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+        }
+      ]
+    },
+    {
+      "name": "Structured Note-Taking",
+      "category": "concept",
+      "appeared_on": "2025-09-29",
+      "importance": 80,
+      "group": "Agent 工程与设计模式",
+      "summary": "结构化记笔记：Agent 在执行长任务时持续把关键状态、计划、发现和待办写到上下文之外的持久文件，如 NOTES.md 或待办清单，之后按需读回。它用外部记忆抵御上下文腐化，是 Anthropic 长周期 Agent 上下文工程的关键策略。",
+      "attributes": [
+        "Context Engineering",
+        "Memory",
+        "Long-horizon",
+        "Markdown"
+      ],
+      "evidence": [
+        {
+          "title": "Anthropic: Effective context engineering — Structured note-taking",
+          "url": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+        }
+      ]
+    },
+    {
+      "name": "Subagent",
+      "category": "concept",
+      "appeared_on": "2025-09-29",
+      "importance": 90,
+      "group": "Agent 工程与设计模式",
+      "summary": "子智能体：主 Agent 把边界明确或需要大量探索的子任务委派给独立 Agent，子 Agent 在隔离的上下文窗口中工作，只把精简结果返回主线程。它既并行提高速度，又避免工具噪声和中间探索污染主上下文，是 Claude Code、Deep Agents 等长任务系统的重要机制。",
+      "attributes": [
+        "Multi-Agent",
+        "Delegation",
+        "Context Engineering",
+        "Orchestration",
+        "Context Isolation"
+      ],
+      "evidence": [
+        {
+          "title": "Anthropic: Building agents with the Claude Agent SDK",
+          "url": "https://claude.com/blog/building-agents-with-the-claude-agent-sdk"
+        }
+      ]
+    },
+    {
+      "name": "Just-in-Time Retrieval",
+      "category": "concept",
+      "appeared_on": "2025-09-29",
+      "importance": 78,
+      "group": "Agent 工程与设计模式",
+      "summary": "即时检索：不预先把所有可能相关资料嵌入或塞入上下文，而是让 Agent 持有轻量标识（文件路径、查询、链接、工具），在需要时通过工具读取当前最新内容。它类似人工作记忆按需查阅外部资料，使上下文保持精简而信息覆盖不受窗口限制。",
+      "attributes": [
+        "Context Engineering",
+        "Retrieval",
+        "RAG",
+        "Tool Use"
+      ],
+      "evidence": [
+        {
+          "title": "Anthropic: Effective context engineering — Just in time retrieval",
+          "url": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+        }
+      ]
+    },
+    {
+      "name": "Progressive Disclosure",
+      "category": "concept",
+      "appeared_on": "2025-10-16",
+      "importance": 86,
+      "group": "Agent 工程与设计模式",
+      "summary": "渐进式披露：先向模型暴露简短名称和描述，只有在需要时才逐层加载详细指令、脚本、资源和参考资料。Anthropic Agent Skills 以此管理大量可复用专业知识，避免常驻上下文膨胀；它也是 AI 时代文件、工具和上下文界面的通用设计原则。",
+      "attributes": [
+        "Context Engineering",
+        "Agent Skills",
+        "Context",
+        "Tool Use"
+      ],
+      "evidence": [
+        {
+          "title": "Anthropic: Equipping agents for the real world with Agent Skills（2025-10-16）",
+          "url": "https://www.anthropic.com/research/equipping-agents-for-the-real-world-with-agent-skills"
+        }
+      ]
+    },
+    {
+      "name": "Context Isolation",
+      "category": "technology",
+      "appeared_on": "2025-07-02",
+      "importance": 78,
+      "group": "Agent 工程与设计模式",
+      "summary": "上下文隔离：把不同子任务、探索过程或用户/租户数据放在独立上下文空间里处理，避免相互干扰或泄露，只把所需结果带回主线程。子 Agent、沙箱、多租户命名空间与权限边界都是隔离手段，是 LangChain 总结的 write/select/compress/isolate 四类上下文工程策略之一。",
+      "attributes": [
+        "Context Engineering",
+        "Subagent",
+        "Memory",
+        "Security"
+      ],
+      "evidence": [
+        {
+          "title": "LangChain: Context Engineering for Agents (2025-07-02)",
+          "url": "https://www.langchain.com/blog/context-engineering-for-agents"
+        }
+      ]
+    },
+    {
+      "name": "12-Factor Agents",
+      "category": "concept",
+      "appeared_on": "2025-04-03",
+      "importance": 88,
+      "group": "Agent 工程与设计模式",
+      "summary": "HumanLayer 借鉴 Twelve-Factor App 提出的 Agent 工程原则集：拥有自己的提示词和上下文窗口、把工具做成结构化输出、统一执行与业务状态、保持控制流自主、让小而专的 Agent 与工具协作、用工具联系人类等。它是一份有影响力的 GitHub 总结，主张生产级 Agent 主要是可靠软件系统而非单次提示。",
+      "attributes": [
+        "Agents",
+        "Software Engineering",
+        "Framework",
+        "Human-in-the-Loop",
+        "HumanLayer"
+      ],
+      "evidence": [
+        {
+          "title": "GitHub: humanlayer/12-factor-agents",
+          "url": "https://github.com/humanlayer/12-factor-agents"
+        }
+      ]
+    },
+    {
+      "name": "Guardrails",
+      "category": "concept",
+      "appeared_on": "2025-03-11",
+      "importance": 88,
+      "group": "Agent 工程与设计模式",
+      "summary": "护栏：在 Agent 输入、工具调用、输出和运行时施加的分层检查、策略与边界，用以及时阻断有害、越权或不符合格式的行为。OpenAI Agents SDK 把输入/输出 guardrails、工具 guardrails 作为一等原语，OpenAI Guide 将其设为构建可靠 Agent 的基础组件。",
+      "attributes": [
+        "Safety",
+        "Agents",
+        "Governance",
+        "OpenAI"
+      ],
+      "evidence": [
+        {
+          "title": "OpenAI: New tools for building agents — Agents SDK, guardrails & tracing (2025-03-11)",
+          "url": "https://openai.com/index/new-tools-for-building-agents/"
+        }
+      ]
+    },
+    {
+      "name": "Human-in-the-Loop",
+      "category": "concept",
+      "appeared_on": "2024-01-15",
+      "importance": 88,
+      "group": "Agent 工程与设计模式",
+      "summary": "Human-in-the-Loop / 人在回路：在 Agent 规划、敏感工具执行、审批、异常恢复或最终交付处引入人工确认、纠正或接管。它平衡自动化与责任控制，是高风险业务落地的前提；LangGraph 的中断与检查点、OpenAI SDK 的审批机制都把它产品化。",
+      "attributes": [
+        "Human-AI Collaboration",
+        "Orchestration",
+        "Safety",
+        "Governance"
+      ],
+      "evidence": [
+        {
+          "title": "LangGraph docs: Interrupts / Human-in-the-loop",
+          "url": "https://docs.langchain.com/oss/python/langgraph/interrupts"
+        }
+      ]
+    },
+    {
+      "name": "Agent Handoff",
+      "category": "concept",
+      "appeared_on": "2025-03-11",
+      "importance": 84,
+      "group": "Agent 工程与设计模式",
+      "summary": "Agent 交接：一个 Agent 把当前对话或任务连同必要状态转交给更合适的专门 Agent 或人工。OpenAI Agents SDK 把 handoffs 与 agents、guardrails、tracing 并列为原语，去中心化 handoff 也是其多 Agent 编排两大模式之一。",
+      "attributes": [
+        "Multi-Agent",
+        "Orchestration",
+        "Delegation",
+        "OpenAI"
+      ],
+      "evidence": [
+        {
+          "title": "OpenAI: New tools for building agents — handoffs (2025-03-11)",
+          "url": "https://openai.com/index/new-tools-for-building-agents/"
+        }
+      ]
+    },
+    {
+      "name": "AgentOps",
+      "category": "concept",
+      "appeared_on": "2025-05-15",
+      "importance": 88,
+      "group": "Agent 工程与设计模式",
+      "summary": "AgentOps：面向 Agent 全生命周期的运维体系，覆盖开发/测试、部署、追踪观测、评测、成本、权限、异常恢复、版本发布与持续改进。它把传统 DevOps/LLMOps 扩展到概率性、可调用工具且长周期运行的 Agent，Google Agents Companion 与 Microsoft Agent Framework、OpenAI tracing 等都在推动其工程化。",
+      "attributes": [
+        "Agents",
+        "Observability",
+        "Evaluation",
+        "Governance",
+        "Agent Runtime"
+      ],
+      "evidence": [
+        {
+          "title": "Google: Agents Companion（官方白皮书，AgentOps 见第2章）",
+          "url": "https://services.google.com/fh/files/misc/03_agents_companion_jpn.pdf"
+        }
+      ],
+      "date_note": "Google Agents Companion 的不同版本标注 February / April / May 2025；采用 202505 版本的代表日。"
+    },
+    {
+      "name": "Agent Evaluation",
+      "category": "concept",
+      "appeared_on": "2025-03-11",
+      "importance": 84,
+      "group": "Agent 工程与设计模式",
+      "summary": "Agent 评测：不仅评最终回答，还要评估规划、工具选择、参数、轨迹、成本和多轮任务成功率。方法包括基准数据集、模拟环境、LLM-as-Judge、人工评审和线上反馈回放；没有可重复评测就很难可靠改进提示词、模型、工具或 harness。",
+      "attributes": [
+        "Agents",
+        "Evaluation",
+        "Benchmark",
+        "Observability"
+      ],
+      "evidence": [
+        {
+          "title": "OpenAI: New tools for building agents — integrated observability & evals",
+          "url": "https://openai.com/index/new-tools-for-building-agents/"
+        }
+      ]
+    },
+    {
+      "name": "AGENTS.md",
+      "category": "technology",
+      "appeared_on": "2025-08-15",
+      "importance": 94,
+      "group": "协议、标准与治理",
+      "summary": "在代码仓库根目录放置的开放 Markdown 指南，用自然语言告诉编程 Agent 如何构建、测试、遵守代码规范和边界。它给 Agent 可预测、版本化的项目上下文，被 Codex、Cursor、Copilot、Claude Code 等广泛支持；2025 年 12 月 OpenAI 将其捐赠给 Linux Foundation 下的 Agentic AI Foundation。",
+      "attributes": [
+        "OpenAI",
+        "Agents",
+        "Markdown",
+        "Interop",
+        "Context",
+        "Coding Agent"
+      ],
+      "evidence": [
+        {
+          "title": "AGENTS.md official site",
+          "url": "https://agents.md/"
+        }
+      ],
+      "date_note": "原始资料只给出该月份或以当月代表性发布日为定位；15日/示例日期用于时间线落点。"
+    },
+    {
+      "name": "Agent Client Protocol",
+      "category": "technology",
+      "appeared_on": "2025-08-27",
+      "importance": 84,
+      "group": "协议、标准与治理",
+      "summary": "ACP：由 Zed 与 Google 共同推动的开放协议，用类似 LSP 的 JSON-RPC 在代码编辑器/客户端与外部编码 Agent 之间建立标准通信。它让同一 Agent 可接入多种 IDE，用户也能在不换编辑器的情况下切换 Gemini CLI、Claude Code 等 Agent。",
+      "attributes": [
+        "Protocol",
+        "IDE",
+        "Interop",
+        "Coding Agent",
+        "Zed",
+        "Google"
+      ],
+      "evidence": [
+        {
+          "title": "Zed & Google: Bring Your Own Agent to Zed — Introducing ACP (2025-08-27)",
+          "url": "https://zed.dev/blog/bring-your-own-agent-to-zed"
+        }
+      ]
+    },
+    {
+      "name": "AP2",
+      "category": "technology",
+      "appeared_on": "2025-09-16",
+      "importance": 82,
+      "group": "协议、标准与治理",
+      "summary": "Agent Payments Protocol，Google Cloud 联合 60 多家支付、零售和金融机构推出的开放支付协议，扩展 A2A 与 MCP。它用可验证的授权凭证区分用户意图授权与购物车/交易授权，支持人工在场和委托购买，让 Agent 能代表用户安全发起和完成支付。",
+      "attributes": [
+        "Protocol",
+        "Payments",
+        "Google",
+        "Commerce",
+        "Agentic Commerce",
+        "Security"
+      ],
+      "evidence": [
+        {
+          "title": "Google Cloud: Powering AI commerce with the new Agent Payments Protocol (AP2)",
+          "url": "https://cloud.google.com/blog/products/ai-machine-learning/announcing-agents-to-payments-ap2-protocol"
+        }
+      ]
+    },
+    {
+      "name": "Agentic AI Foundation",
+      "category": "concept",
+      "appeared_on": "2025-12-09",
+      "importance": 82,
+      "group": "协议、标准与治理",
+      "summary": "Linux Foundation 下成立的 Agentic AI Foundation（AAIF），面向 Agent 生态的开放标准与开源项目治理。OpenAI 捐赠 AGENTS.md，Anthropic 捐赠 MCP，Block 捐赠 goose 等是首批重要项目；它标志着 Agent 协议与基础设施开始进入厂商中立的基金会治理阶段。",
+      "attributes": [
+        "Governance",
+        "Standards",
+        "Open Source",
+        "Interop",
+        "Linux Foundation"
+      ],
+      "evidence": [
+        {
+          "title": "OpenAI: Co-founding the Agentic AI Foundation and donating AGENTS.md (2025-12)",
+          "url": "https://openai.com/index/agentic-ai-foundation/"
+        }
+      ]
+    },
+    {
+      "name": "LangChain",
+      "category": "product",
+      "appeared_on": "2022-10-24",
+      "importance": 88,
+      "group": "框架、运行时与产品",
+      "summary": "最早普及的 LLM 应用开发框架之一，把模型、提示模板、工具、检索器、记忆、回调追踪抽象为可组合组件，并通过 LangChain Expression Language 构建链。它让 RAG 与 Agent 原型开发大众化，后续生态延伸到 LangSmith、LangGraph 等独立产品。",
+      "attributes": [
+        "Framework",
+        "Orchestration",
+        "Open Source",
+        "RAG",
+        "Agents"
+      ],
+      "evidence": [
+        {
+          "title": "LangChain 官方哲学与历史：2022-10-24 v0.0.1",
+          "url": "https://docs.langchain.com/oss/javascript/langchain/philosophy"
+        }
+      ]
+    },
+    {
+      "name": "LlamaIndex",
+      "category": "product",
+      "appeared_on": "2022-11-15",
+      "importance": 84,
+      "group": "框架、运行时与产品",
+      "summary": "专注数据连接与检索的 LLM 框架，最初以 GPT Index 闻名，后发展为 LlamaIndex：提供文档解析、索引、查询引擎、Router、工作流和 Agent 记忆等组件，特别适合把私有数据组织成 RAG 与知识 Agent 应用。",
+      "attributes": [
+        "RAG",
+        "Framework",
+        "Open Source",
+        "Retrieval",
+        "Agents"
+      ],
+      "evidence": [
+        {
+          "title": "GitHub: run-llama/llama_index",
+          "url": "https://github.com/run-llama/llama_index"
+        }
+      ],
+      "date_note": "原始资料只给出该月份或以当月代表性发布日为定位；15日/示例日期用于时间线落点。"
+    },
+    {
+      "name": "AutoGPT",
+      "category": "product",
+      "appeared_on": "2023-03-30",
+      "importance": 86,
+      "group": "框架、运行时与产品",
+      "summary": "2023 年爆红的开源自主 Agent 项目，让 GPT-4 自己拆解目标、生成子任务、使用搜索与文件工具并循环执行。它点燃了大众对“自主 AI Agent”的关注，虽然早期可靠性有限，却极大推动了开源 Agent 框架、工具调用与 Agentic 工作流浪潮。",
+      "attributes": [
+        "Open Source",
+        "Autonomous",
+        "Agents",
+        "Planning",
+        "Python"
+      ],
+      "evidence": [
+        {
+          "title": "GitHub: Significant-Gravitas/AutoGPT",
+          "url": "https://github.com/Significant-Gravitas/AutoGPT"
+        }
+      ]
+    },
+    {
+      "name": "AutoGen",
+      "category": "product",
+      "appeared_on": "2023-08-16",
+      "importance": 86,
+      "group": "框架、运行时与产品",
+      "summary": "微软研究院开源的 Agent 编程框架，核心是把多个可定制 Agent 组织成对话与协作流程，支持工具使用、代码执行和人在回路。AutoGen 推动 multi-agent conversation 成为主流范式，2025 年其创新被并入 Microsoft Agent Framework。",
+      "attributes": [
+        "Microsoft",
+        "Multi-Agent",
+        "Open Source",
+        "Framework",
+        "Orchestration"
+      ],
+      "evidence": [
+        {
+          "title": "Microsoft AutoGen research paper & GitHub",
+          "url": "https://github.com/microsoft/autogen"
+        }
+      ]
+    },
+    {
+      "name": "CrewAI",
+      "category": "product",
+      "appeared_on": "2024-01-15",
+      "importance": 86,
+      "group": "框架、运行时与产品",
+      "summary": "开源多 Agent 编排框架，用角色、目标、背景故事、工具和流程把一组 Agent 组织成 Crew 或 Flows。它借鉴协作团队隐喻，提供顺序/层级过程、任务委派和可观察性，让构建角色分工明确的业务自动化更简单。",
+      "attributes": [
+        "Multi-Agent",
+        "Open Source",
+        "Python",
+        "Framework",
+        "Orchestration"
+      ],
+      "evidence": [
+        {
+          "title": "GitHub: crewAIInc/crewAI",
+          "url": "https://github.com/crewAIInc/crewAI"
+        }
+      ],
+      "date_note": "原始资料只给出该月份或以当月代表性发布日为定位；15日/示例日期用于时间线落点。"
+    },
+    {
+      "name": "LangGraph",
+      "category": "product",
+      "appeared_on": "2024-01-22",
+      "importance": 94,
+      "group": "框架、运行时与产品",
+      "summary": "LangChain 团队推出的低层 Agent 编排框架与运行时，用图、状态节点和有向边描述 Agent 控制流。它提供持久化检查点、时间旅行调试、human-in-the-loop 中断、流式输出和长期记忆，适合需要可靠恢复与精细控制的复杂长周期 Agent。",
+      "attributes": [
+        "Orchestration",
+        "Graph",
+        "Open Source",
+        "Agent Runtime",
+        "LangChain",
+        "Human-in-the-Loop"
+      ],
+      "evidence": [
+        {
+          "title": "LangChain Blog: LangGraph (2024-01-17) 与 1/22 release notes",
+          "url": "https://www.langchain.com/blog/langgraph"
+        }
+      ]
+    },
+    {
+      "name": "OpenAI Agents SDK",
+      "category": "product",
+      "appeared_on": "2025-03-11",
+      "importance": 95,
+      "group": "框架、运行时与产品",
+      "summary": "OpenAI 开源的轻量 Agent 开发 SDK，由实验项目 Swarm 演化而来。以 Agents、Handoffs、Guardrails、Sessions、Tracing 等少数原语覆盖单/多 Agent 编排、安全护栏、会话状态与内建可观测性，并把 MCP 工具接入作为标准能力，是 2025 年最重要的 Agent SDK 之一。",
+      "attributes": [
+        "OpenAI",
+        "SDK",
+        "Open Source",
+        "Handoff",
+        "Guardrails",
+        "Tracing",
+        "Agents"
+      ],
+      "evidence": [
+        {
+          "title": "OpenAI: New tools for building agents (2025-03-11)",
+          "url": "https://openai.com/index/new-tools-for-building-agents/"
+        }
+      ]
+    },
+    {
+      "name": "Google ADK",
+      "category": "product",
+      "appeared_on": "2025-04-09",
+      "importance": 94,
+      "group": "框架、运行时与产品",
+      "summary": "Google Agent Development Kit，开源的全栈 Agent 开发框架，支持多 Agent 层级组合、委派、顺序与并行工作流、丰富工具、MCP、评估与部署。它驱动 Google Agentspace 等内部产品，模型无关并支持 Gemini、Vertex 及其他模型，是 Google 开放 Agent 生态的核心 SDK。",
+      "attributes": [
+        "Google",
+        "SDK",
+        "Open Source",
+        "Multi-Agent",
+        "Framework",
+        "Gemini"
+      ],
+      "evidence": [
+        {
+          "title": "Google Developers Blog: Agent Development Kit (2025-04-09)",
+          "url": "https://developers.googleblog.com/en/agent-development-kit-easy-to-build-multi-agent-applications/"
+        }
+      ]
+    },
+    {
+      "name": "AWS Strands Agents",
+      "category": "product",
+      "appeared_on": "2025-05-16",
+      "importance": 86,
+      "group": "框架、运行时与产品",
+      "summary": "AWS 开源、采用 model-driven 方法的 Agent SDK。开发者只需定义提示词、工具和模型，让模型自主完成规划、工具调用和反思，并可扩展为多 Agent、自定义上下文、会话或记忆存储；默认集成 Amazon Bedrock，同时支持 Anthropic、Ollama 等模型。",
+      "attributes": [
+        "AWS",
+        "SDK",
+        "Open Source",
+        "Model-driven",
+        "Agents"
+      ],
+      "evidence": [
+        {
+          "title": "Strands Agents: Introducing an Open Source AI Agents SDK (2025-05)",
+          "url": "https://strandsagents.com/blog/introducing-strands-agents/"
+        }
+      ]
+    },
+    {
+      "name": "Claude Agent SDK",
+      "category": "product",
+      "appeared_on": "2025-09-29",
+      "importance": 97,
+      "group": "框架、运行时与产品",
+      "summary": "Anthropic 把驱动 Claude Code 的 Agent harness 开放为可编程 SDK（原名 Claude Code SDK）。它提供完整的 agent loop、内置工具、子 Agent、hooks、MCP 连接、上下文管理和细粒度权限，让开发者用 Python/TypeScript 在任意应用中复用 Claude Code 的自主执行与长任务能力。",
+      "attributes": [
+        "Anthropic",
+        "SDK",
+        "Agent Runtime",
+        "MCP",
+        "Subagent",
+        "Tools"
+      ],
+      "evidence": [
+        {
+          "title": "Anthropic: Building agents with the Claude Agent SDK (2025-09-29)",
+          "url": "https://claude.com/blog/building-agents-with-the-claude-agent-sdk"
+        }
+      ]
+    },
+    {
+      "name": "Microsoft Agent Framework",
+      "category": "product",
+      "appeared_on": "2025-10-01",
+      "importance": 88,
+      "group": "框架、运行时与产品",
+      "summary": "微软开源的新一代 Agent SDK 与运行时，融合 AutoGen 的多 Agent 研究创新与 Semantic Kernel 的企业稳定性、连接器和遥测。支持 Python/.NET、工作流、Agent 编排、管理、可观测性和生产部署，是微软 Agent 技术栈的统一后继者。",
+      "attributes": [
+        "Microsoft",
+        "SDK",
+        "Open Source",
+        "Multi-Agent",
+        "Orchestration",
+        "Agent Runtime"
+      ],
+      "evidence": [
+        {
+          "title": "Microsoft Foundry Blog: Introducing Microsoft Agent Framework (2025-10-01)",
+          "url": "https://devblogs.microsoft.com/foundry/introducing-microsoft-agent-framework-the-open-source-engine-for-agentic-ai-apps/"
+        }
+      ]
+    },
+    {
+      "name": "OpenAI AgentKit",
+      "category": "product",
+      "appeared_on": "2025-10-06",
+      "importance": 84,
+      "group": "框架、运行时与产品",
+      "summary": "OpenAI 在 DevDay 2025 推出的 Agent 构建、部署、优化工具套件：Agent Builder 用可视化 Canvas 编排并版本化多 Agent 工作流与 guardrails，ChatKit 嵌入可定制聊天体验，Connector Registry 统一管理数据与工具连接，配套 Evals 与 RFT。",
+      "attributes": [
+        "OpenAI",
+        "Agent Builder",
+        "ChatKit",
+        "Guardrails",
+        "Orchestration",
+        "Evals"
+      ],
+      "evidence": [
+        {
+          "title": "OpenAI: Introducing AgentKit, new Evals and RFT for agents (2025-10-06)",
+          "url": "https://openai.com/index/introducing-agentkit/"
+        }
+      ]
+    },
+    {
+      "name": "Amazon Bedrock AgentCore",
+      "category": "product",
+      "appeared_on": "2025-07-16",
+      "importance": 88,
+      "group": "框架、运行时与产品",
+      "summary": "AWS 面向生产 Agent 的模块化运行平台，提供 AgentCore Runtime 长时异步执行与会话隔离、Memory、Gateway、Identity、Browser 工具和 Code Interpreter、可观测性等。它模型与框架无关，可部署运行任意开源或商业 Agent，瞄准从原型到企业大规模运营的基础设施缺口。",
+      "attributes": [
+        "AWS",
+        "Agent Runtime",
+        "Memory",
+        "Sandbox",
+        "Enterprise Agents",
+        "Observability"
+      ],
+      "evidence": [
+        {
+          "title": "AWS: Amazon Bedrock AgentCore now available in preview (2025-07-16)",
+          "url": "https://aws.amazon.com/about-aws/whats-new/2025/07/amazon-bedrock-agentcore-preview/"
+        }
+      ]
+    },
+    {
+      "name": "Deep Agents",
+      "category": "product",
+      "appeared_on": "2025-07-27",
+      "importance": 88,
+      "group": "框架、运行时与产品",
+      "summary": "LangChain 开源的“开箱即用 Agent Harness”库，面向长周期多步骤任务。内置计划与待办工具、可隔离上下文的子 Agent、文件系统工具和上下文管理，基于 LangGraph 的持久化、流式与可观测性，模型无关并支持自定义中间件，是 deep research 与深度编程 Agent 的代表架构。",
+      "attributes": [
+        "LangChain",
+        "Agent Harness",
+        "Subagent",
+        "Filesystem",
+        "Context Engineering",
+        "Open Source"
+      ],
+      "evidence": [
+        {
+          "title": "GitHub: langchain-ai/deepagents — The batteries-included agent harness",
+          "url": "https://github.com/langchain-ai/deepagents"
+        }
+      ]
+    },
+    {
+      "name": "Agno AgentOS",
+      "category": "product",
+      "appeared_on": "2025-09-09",
+      "importance": 88,
+      "group": "框架、运行时与产品",
+      "summary": "Agno 推出的生产级多 Agent 运行时与控制平面，把 Agent、Team、Workflow 统一部署为 FastAPI API、MCP 服务或聊天入口。提供会话与记忆、知识、追踪、调度、RBAC 和工具级治理，强调运行在自己的云中；它是“Agent OS”作为可运行平台的具体产品代表。",
+      "attributes": [
+        "Agent OS",
+        "Agent Runtime",
+        "Multi-Agent",
+        "Open Source",
+        "Orchestration",
+        "Governance"
+      ],
+      "evidence": [
+        {
+          "title": "Agno: Introducing AgentOS — Simplify multi-agent management in production (2025-09-09)",
+          "url": "https://www.agno.com/blog/introducing-agentos"
+        }
+      ]
+    },
+    {
+      "name": "agentOS (Rivet)",
+      "category": "product",
+      "appeared_on": "2026-04-04",
+      "importance": 82,
+      "group": "框架、运行时与产品",
+      "summary": "Rivet 开源的轻量 Agent 操作系统，以 WebAssembly 与 V8 isolate 在 Node 进程内为每个 Agent 提供 POSIX 风格文件系统、进程、网络与默认拒绝权限。约 6ms 冷启动，定位为容器/microVM 沙箱的轻量替代，可运行 Claude Code、Codex、Pi、OpenCode 等编码 Agent；与 Agno AgentOS 同名但属于运行时隔离层。",
+      "attributes": [
+        "Agent OS",
+        "Agent Runtime",
+        "Sandbox",
+        "Virtual Machine",
+        "Open Source",
+        "Security"
+      ],
+      "evidence": [
+        {
+          "title": "Rivet: Introducing agentOS (2026-04-04)",
+          "url": "https://rivet.dev/changelog/2026-04-04-introducing-agentos/"
+        }
+      ]
+    },
+    {
+      "name": "Mem0",
+      "category": "product",
+      "appeared_on": "2024-06-15",
+      "importance": 86,
+      "group": "框架、运行时与产品",
+      "summary": "开源、可插拔的 Agent 长期记忆层，从对话中提取用户、会话与 Agent 事实，以向量、图（Mem0g）、KV 混合存储并动态更新/遗忘。提供托管与自托管，集成 20 多种存储和主流 Agent 框架，以较低 token 开销改善跨会话个性化与连续性。",
+      "attributes": [
+        "Memory",
+        "Agent Memory",
+        "Open Source",
+        "Personalization",
+        "Vector Database"
+      ],
+      "evidence": [
+        {
+          "title": "GitHub: mem0ai/mem0 — The memory layer for AI agents",
+          "url": "https://github.com/mem0ai/mem0"
+        }
+      ],
+      "date_note": "原始资料只给出该月份或以当月代表性发布日为定位；15日/示例日期用于时间线落点。"
+    },
+    {
+      "name": "MemGPT",
+      "category": "technology",
+      "appeared_on": "2023-10-12",
+      "importance": 86,
+      "group": "框架、运行时与产品",
+      "summary": "MemGPT 提出“LLM 作为操作系统”的记忆管理思路：借鉴 OS 虚拟内存分页，让模型通过工具在主上下文与外部存储间按需换入换出信息，从而突破有限上下文窗口限制。它是持久 Agent 记忆研究的奠基工作，后续产品化为 Letta。",
+      "attributes": [
+        "Memory",
+        "Agents",
+        "Research",
+        "Operating System",
+        "Context Engineering"
+      ],
+      "evidence": [
+        {
+          "title": "MemGPT: Towards LLMs as Operating Systems (2023)",
+          "url": "https://arxiv.org/abs/2310.08560"
+        }
+      ]
+    },
+    {
+      "name": "OpenHands",
+      "category": "product",
+      "appeared_on": "2024-03-15",
+      "importance": 88,
+      "group": "框架、运行时与产品",
+      "summary": "原 OpenDevin，是开源社区打造的自主软件工程 Agent 平台。Agent 在沙箱中像人一样读写代码、运行命令、浏览网页并迭代解决真实 GitHub 任务，支持任意 LLM、多 Agent 协作和评测，是 SWE-bench 与开放 Coding Agent 生态的重要代表。",
+      "attributes": [
+        "Coding Agent",
+        "Open Source",
+        "Autonomous",
+        "Sandbox",
+        "SWE-bench"
+      ],
+      "evidence": [
+        {
+          "title": "GitHub: All-Hands-AI/OpenHands",
+          "url": "https://github.com/All-Hands-AI/OpenHands"
+        }
+      ],
+      "date_note": "原始资料只给出该月份或以当月代表性发布日为定位；15日/示例日期用于时间线落点。"
+    },
+    {
+      "name": "SWE-agent",
+      "category": "technology",
+      "appeared_on": "2024-05-24",
+      "importance": 88,
+      "group": "框架、运行时与产品",
+      "summary": "普林斯顿 NLP 团队提出的开源自主软件工程 Agent，与自定义 Agent-Computer Interface 配合，让 LM 能检查仓库、编辑代码、运行测试并修复真实 GitHub issue。它在 SWE-bench 上展示了无需人工干预的软件缺陷修复能力，也把 ACI 设计研究带入主流。",
+      "attributes": [
+        "Coding Agent",
+        "Research",
+        "Agent-Computer Interface",
+        "SWE-bench",
+        "Open Source"
+      ],
+      "evidence": [
+        {
+          "title": "SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering (2024)",
+          "url": "https://github.com/SWE-agent/SWE-agent"
+        }
+      ]
+    },
+    {
+      "name": "OpenAI Operator",
+      "category": "product",
+      "appeared_on": "2025-01-23",
+      "importance": 88,
+      "group": "框架、运行时与产品",
+      "summary": "OpenAI 推出的研究预览 Computer-Using Agent（CUA），能像人一样通过截图感知和鼠标键盘操作浏览器，完成订票、购物、填表等网页任务，并在敏感步骤请求用户接管。它是 Computer Use 从概念走向消费级产品的重要里程碑，后被更通用的 ChatGPT Agent 能力吸收。",
+      "attributes": [
+        "OpenAI",
+        "Computer Use",
+        "Browser",
+        "Autonomous",
+        "GUI Agent"
+      ],
+      "evidence": [
+        {
+          "title": "OpenAI: Introducing Operator (2025-01-23)",
+          "url": "https://openai.com/index/introducing-operator/"
+        }
+      ]
+    },
+    {
+      "name": "GitHub Copilot coding agent",
+      "category": "product",
+      "appeared_on": "2025-05-19",
+      "importance": 88,
+      "group": "框架、运行时与产品",
+      "summary": "GitHub 在 Build 2025 推出的异步编程 Agent：在受控 GitHub Actions 沙箱中认领 issue，理解仓库、修改代码并提交可供审查的 pull request，开发者在 PR、VS Code 或 Agent HQ 中审阅反馈。它把 Copilot 从补全助手升级为可以委派任务的团队成员。",
+      "attributes": [
+        "GitHub",
+        "Microsoft",
+        "Coding Agent",
+        "Pull Request",
+        "Autonomous",
+        "Software Engineering"
+      ],
+      "evidence": [
+        {
+          "title": "GitHub Changelog: GitHub Copilot coding agent in public preview（2025-05-19）",
+          "url": "https://github.blog/changelog/2025-05-19-github-copilot-coding-agent-in-public-preview/"
+        }
+      ]
+    },
+    {
+      "name": "Dify",
+      "category": "product",
+      "appeared_on": "2023-05-15",
+      "importance": 80,
+      "group": "框架、运行时与产品",
+      "summary": "开源 LLMOps 与 Agent 应用平台，将提示词/模型、RAG 知识库、工作流画布、工具、Agent 策略和可观测性组合为可视化开发体验。让非专业工程师也能把知识库问答和流程自动化部署为 API、Web 应用或嵌入组件，代表低代码知识管理 Agent 产品路线。",
+      "attributes": [
+        "Open Source",
+        "LLMOps",
+        "Workflow",
+        "Low-Code",
+        "RAG",
+        "Agents"
+      ],
+      "evidence": [
+        {
+          "title": "Dify 官方：Dify.AI: 46,558 Lines of Code, Fully Open Source（2023-05）",
+          "url": "https://dify.ai/blog/dify-open-source"
+        }
+      ]
+    },
+    {
+      "name": "Contextual Retrieval",
+      "category": "technology",
+      "appeared_on": "2024-09-19",
+      "importance": 88,
+      "group": "记忆检索、评测与安全",
+      "summary": "Anthropic 提出的检索增强方法：在切块与嵌入前，先用模型为每个 chunk 生成包含所属文档整体背景的简短上下文，再进行上下文嵌入和 BM25 索引，并可选 rerank。它减少切碎导致的语义丢失，在实验设置下显著降低检索失败率，是 RAG 从机械切块走向上下文感知的代表。",
+      "attributes": [
+        "RAG",
+        "Anthropic",
+        "Retrieval",
+        "Prompt Caching",
+        "Context"
+      ],
+      "evidence": [
+        {
+          "title": "Anthropic: Introducing Contextual Retrieval (2024-09-19)",
+          "url": "https://www.anthropic.com/news/contextual-retrieval"
+        }
+      ]
+    },
+    {
+      "name": "HyDE",
+      "category": "technology",
+      "appeared_on": "2022-12-20",
+      "importance": 76,
+      "group": "记忆检索、评测与安全",
+      "summary": "Hypothetical Document Embeddings：先让 LLM 针对查询生成一篇假想答案文档，再用该文档的向量去检索真实语料。假想文档与目标文档在语义空间更接近，能在零样本密集检索中提升召回；它也体现查询改写与生成式检索的重要研究方向。",
+      "attributes": [
+        "RAG",
+        "Retrieval",
+        "Query Expansion",
+        "Research"
+      ],
+      "evidence": [
+        {
+          "title": "Precise Zero-Shot Dense Retrieval without Relevance Labels (HyDE, 2022)",
+          "url": "https://arxiv.org/abs/2212.10496"
+        }
+      ]
+    },
+    {
+      "name": "Self-RAG",
+      "category": "technology",
+      "appeared_on": "2023-10-17",
+      "importance": 82,
+      "group": "记忆检索、评测与安全",
+      "summary": "自反思检索增强生成：训练模型按需生成反思 token，自适应决定是否检索、对检索片段做相关性/支持度/有用性评价，再据评估生成答案。它将检索、评审与生成端到端结合，让 RAG 从固定流程变成可自我判断与纠正的生成过程。",
+      "attributes": [
+        "RAG",
+        "Reflection",
+        "Retrieval",
+        "Research"
+      ],
+      "evidence": [
+        {
+          "title": "Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection (2023)",
+          "url": "https://arxiv.org/abs/2310.11511"
+        }
+      ]
+    },
+    {
+      "name": "RAPTOR",
+      "category": "technology",
+      "appeared_on": "2024-01-31",
+      "importance": 82,
+      "group": "记忆检索、评测与安全",
+      "summary": "Recursive Abstractive Processing for Tree-Organized Retrieval：递归地对文本片段聚类、摘要，构建自底向上的摘要树，同时保留原始细节。检索可在不同抽象层级进行，使 RAG 同时回答事实型问题与需要综合全局主题的复杂问题，是层次化长文档检索的代表。",
+      "attributes": [
+        "RAG",
+        "Retrieval",
+        "Summarization",
+        "Hierarchical Index",
+        "Research"
+      ],
+      "evidence": [
+        {
+          "title": "RAPTOR: Recursive Abstractive Processing for Tree-Organized Retrieval (2024)",
+          "url": "https://arxiv.org/abs/2401.18059"
+        }
+      ]
+    },
+    {
+      "name": "Prompt Injection",
+      "category": "concept",
+      "appeared_on": "2022-11-17",
+      "importance": 92,
+      "group": "记忆检索、评测与安全",
+      "summary": "提示注入：攻击者把恶意指令藏进用户输入、网页、邮件、工具返回或文档中，诱导模型忽略原系统指令、泄露上下文或执行越权工具调用。随着 Agent 能读取外部内容并代替人行动，间接提示注入与工具投毒成为核心安全风险，需要最小权限、内容隔离、审批与来源可信设计共同防护。",
+      "attributes": [
+        "Security",
+        "Prompting",
+        "Agents",
+        "Governance",
+        "Tool Use"
+      ],
+      "evidence": [
+        {
+          "title": "Ignore Previous Prompt: Attack Techniques For Language Models (2022)",
+          "url": "https://arxiv.org/abs/2211.09527"
+        }
+      ]
+    },
+    {
+      "name": "SWE-bench",
+      "category": "technology",
+      "appeared_on": "2023-10-10",
+      "importance": 90,
+      "group": "记忆检索、评测与安全",
+      "summary": "普林斯顿提出的软件工程 Agent 评测基准，用真实 GitHub 仓库的 issue 与对应合并 PR 测试模型能否定位并修改代码直到通过测试。它把 Coding Agent 从演示推向可量化比较，衍生出 SWE-bench Verified、多语言与更长程版本，是 Agent 评测的事实标准之一。",
+      "attributes": [
+        "Benchmark",
+        "Coding Agent",
+        "Evaluation",
+        "Software Engineering",
+        "Research"
+      ],
+      "evidence": [
+        {
+          "title": "SWE-bench: Can Language Models Resolve Real-World GitHub Issues? (2023)",
+          "url": "https://arxiv.org/abs/2310.06770"
+        }
+      ]
+    },
+    {
+      "name": "GAIA",
+      "category": "technology",
+      "appeared_on": "2023-11-21",
+      "importance": 84,
+      "group": "记忆检索、评测与安全",
+      "summary": "Meta 等提出的 General AI Assistants 基准，包含需要网页浏览、推理、多模态阅读、工具使用和长链组合的真实问题，答案简单可验证但任务对人类容易、对 AI 困难。它推动通用 Agent 从封闭考试题转向真实信息检索与多步行动能力评测。",
+      "attributes": [
+        "Benchmark",
+        "General Agent",
+        "Evaluation",
+        "Search",
+        "Research"
+      ],
+      "evidence": [
+        {
+          "title": "GAIA: a benchmark for General AI Assistants (2023)",
+          "url": "https://arxiv.org/abs/2311.12983"
+        }
+      ]
+    },
+    {
+      "name": "OSWorld",
+      "category": "technology",
+      "appeared_on": "2024-04-09",
+      "importance": 82,
+      "group": "记忆检索、评测与安全",
+      "summary": "面向计算机使用 Agent 的可扩展真实环境基准，在 Ubuntu、Windows、macOS 的虚拟机中执行 369 个跨应用任务，如浏览器、办公软件、命令行和文件管理。它把 GUI/Computer Use 能力放在真实操作系统里评测，是衡量通用桌面 Agent 的关键标尺。",
+      "attributes": [
+        "Benchmark",
+        "Computer Use",
+        "Evaluation",
+        "GUI Agent",
+        "Research"
+      ],
+      "evidence": [
+        {
+          "title": "OSWorld: Benchmarking Multimodal Agents for Open-Ended Tasks in Real Computer Environments (2024)",
+          "url": "https://arxiv.org/abs/2404.07972"
+        }
+      ]
+    },
+    {
+      "name": "Agent OS",
+      "category": "concept",
+      "appeared_on": "2025-09-09",
+      "importance": 96,
+      "group": "Agent 工程与设计模式",
+      "summary": "智能体操作系统：一个仍在快速演化的伞形概念，指为 Agent 提供运行、调度、上下文/记忆、工具与环境访问、权限、观测和治理的系统层。研究侧 AIOS 把 LLM 比作 OS 内核、Agent 比作应用；产品侧 Agno 于 2025 年 9 月推出 AgentOS 多 Agent 运行时，Rivet 于 2026 年 4 月推出给每个 Agent 独立 POSIX 环境的 agentOS；Microsoft 则把 Copilot 称为“工作的新 OS”。采用时需区分控制平面、执行沙箱和办公超级入口三种含义。",
+      "attributes": [
+        "Agent OS",
+        "Agent Runtime",
+        "Operating System",
+        "Orchestration",
+        "Governance",
+        "Agents"
+      ],
+      "evidence": [
+        {
+          "title": "Agno: Introducing AgentOS（2025-09-09）",
+          "url": "https://www.agno.com/blog/introducing-agentos"
+        },
+        {
+          "title": "Microsoft Ignite 2026: Copilot is the new OS for work",
+          "url": "https://blogs.microsoft.com/blog/2026/11/17/ignite-2026-building-the-frontier-ecosystem/"
+        },
+        {
+          "title": "Rivet: Introducing agentOS（2026-04-04）",
+          "url": "https://rivet.dev/changelog/2026-04-04-introducing-agentos/"
+        }
+      ]
+    },
+    {
+      "name": "AIOS",
+      "category": "technology",
+      "appeared_on": "2024-03-25",
+      "importance": 86,
+      "group": "Agent 工程与设计模式",
+      "summary": "LLM Agent Operating System 研究架构：把大模型视为操作系统内核，把 Agent 视为应用，在模型与 Agent 之间加入调度、上下文切换、记忆管理、存储和工具管理的系统层，以解决并发 Agent 请求、上下文窗口限制和资源争用。它代表 Agent OS 一词的学术源头，与后来的商业 Agent 平台共享操作系统隐喻但范围不同。",
+      "attributes": [
+        "Agent OS",
+        "Operating System",
+        "Agents",
+        "Memory",
+        "Scheduling",
+        "Research"
+      ],
+      "evidence": [
+        {
+          "title": "arXiv: AIOS: LLM Agent Operating System（2024-03-25）",
+          "url": "https://arxiv.org/abs/2403.16971"
+        }
+      ]
+    }
+  ],
+  "revision_note": "官方/论文/GitHub 一手来源优先；补充 Agent OS 伞形概念与学术源头 AIOS；剔除会令时间线跨度回到2012年的前史词条；代表性月份日期已标注 date_note。 已导入本地 D1；旧库补丁见 0011/0012。",
+  "scope_note": "聚焦 2020 年以后形成并影响当代 LLM / Agent 工程的概念、技术、协议与产品。Google Knowledge Graph (2012) 等更早的前史不计入本轮时间线补全。",
+  "migration": "0010_seed_agent_engineering_gaps.sql"
+}

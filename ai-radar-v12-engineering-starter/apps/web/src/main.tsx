@@ -1,9 +1,11 @@
-import { TopicBoard } from './topic-board';
 import { useEffect, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { DailyKeywords } from './daily-keywords';
 import './mono.css';
+import { KnowledgeDeposit, depositLocationFromParams } from './knowledge-deposit';
+import type { DepositPanel } from './knowledge-deposit';
+import type { ResearchKind } from './research';
+import { KnowledgePanel } from './knowledge-panel';
+import { TimelinePanel } from './opening';
 import { Signal,Theme,Mark } from './visuals';
 
 type Article = {
@@ -44,40 +46,26 @@ const sourceName = (id: string) =>
 const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' });
 
 const panelPaths = {
+  timeline: '/#radar-timeline',
   overview: '/#radar-report',
-  saved: '/#radar-saved',
-  keywords: '/#radar-keywords',
-  topics: '/topics',
+  deposit: '/#radar-deposit?panel=study&kind=product',
+  knowledge: '/#radar-knowledge',
 };
 type RadarView = keyof typeof panelPaths;
+type AppRoute = { view: RadarView; panel: DepositPanel; kind: ResearchKind };
 
-function currentView(): RadarView | null {
-  if (/^\/topics\/?$/.test(window.location.pathname)) return 'topics';
-  return (Object.keys(panelPaths) as RadarView[]).find(key =>
-    panelPaths[key] === window.location.pathname + window.location.hash) ?? (window.location.hash === "#intro" ? null : "overview");
-}
-
-function RadarOpening({ lead, onOpen }: { lead: Article | undefined; onOpen: () => void }) {
-  return <main className="radar-opening">
-    <header className="radar-wordmark">AI RADAR</header>
-    <div className="radar-intro">
-      <h1>Follow the signals<br/>that matter.</h1>
-      <button type="button" className="radar-open" onClick={onOpen}>View Radar Report</button>
-    </div>
-    <div className="radar-device" aria-hidden="true">
-      <div className="radar-display">
-        <div className="radar-display-top"><span>AI RADAR</span><span>RADAR REPORT</span></div>
-        <div className="radar-display-body">
-          <div>{lead && <span>{sourceName(lead.source_id)}</span>}<p>{lead?.title ?? 'Radar Report'}</p></div>
-          <svg viewBox="0 0 100 100" fill="none" stroke="currentColor">
-            <circle cx="50" cy="50" r="42" opacity=".36"/><circle cx="50" cy="50" r="29" opacity=".32"/>
-            <circle cx="50" cy="50" r="16" opacity=".28"/><path d="M50 50 79 22" opacity=".85"/>
-            <circle cx="67" cy="34" r="3" fill="currentColor"/>
-          </svg>
-        </div>
-      </div>
-    </div>
-  </main>;
+function currentRoute(): AppRoute {
+  const { pathname, hash } = window.location;
+  if (hash === '#radar-timeline') return { view: 'timeline', panel: 'study', kind: 'product' };
+  if (hash === '#radar-report') return { view: 'overview', panel: 'study', kind: 'product' };
+  if (hash === '#radar-knowledge') return { view: 'knowledge', panel: 'study', kind: 'product' };
+  if (hash === '#radar-deposit' || hash.startsWith('#radar-deposit?')) {
+    const location = depositLocationFromParams(new URLSearchParams(hash.split('?')[1] ?? ''));
+    return { view: 'deposit', panel: location.panel, kind: location.kind };
+  }
+  // The timeline is a regular panel inside the app shell and the default landing view.
+  if (hash === '#intro' || (pathname === '/' && !hash)) return { view: 'timeline', panel: 'study', kind: 'product' };
+  return { view: 'overview', panel: 'study', kind: 'product' };
 }
 
 function isArticle(value: unknown): value is Article {
@@ -96,7 +84,7 @@ function isArticle(value: unknown): value is Article {
   }
 }
 
-function ArticleCard({ article, source, saved, onSave }: { article: Article; source: string; saved: boolean; onSave: () => void }) {
+function ArticleCard({ article, source }: { article: Article; source: string }) {
   return <article className="article-card">
     <div className="article-main">
       <h3 className="article-heading"><a className="article-title" href={article.url} target="_blank" rel="noopener noreferrer">{article.title}</a></h3>
@@ -107,15 +95,13 @@ function ArticleCard({ article, source, saved, onSave }: { article: Article; sou
         <time dateTime={article.published_at}>{dateFormat.format(new Date(article.published_at))}</time>
       </div>
     </div>
-    <button type="button" className={saved ? 'save-button saved' : 'save-button'} aria-label={`收藏 ${article.title}`} aria-pressed={saved} onClick={onSave}><svg width="19" height="21" viewBox="0 0 20 22" fill={saved?'currentColor':'none'} stroke="currentColor" strokeWidth="1.55"><path d="M4 3h12v16l-6-4-6 4z" strokeLinejoin="round"/></svg></button>
   </article>;
 }
 
 function App() {
-  const [activeView, setActiveView] = useState(currentView);
-  const onlySaved = activeView === 'saved';
-  const navigationLocked = useRef(false);
-  const view = useRef<HTMLDivElement>(null);
+  const [route, setRoute] = useState<AppRoute>(currentRoute);
+  const activeView = route.view;
+  const sourceFilter = useRef<HTMLDetailsElement>(null);
   const [feed, setFeed] = useState<Feed>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
@@ -123,10 +109,9 @@ function App() {
   const [selectedSources, setSelectedSources] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const [language, setLanguage] = useState('all');
-  const [saved, setSaved] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
-    const syncLocation = () => setActiveView(currentView());
+    const syncLocation = () => setRoute(currentRoute());
     window.addEventListener('popstate', syncLocation);
     window.addEventListener('hashchange', syncLocation);
     return () => {
@@ -135,36 +120,36 @@ function App() {
     };
   }, []);
 
+  useEffect(() => {
+    const closeSourceFilter = (event: PointerEvent) => {
+      const filter = sourceFilter.current;
+      if (filter?.open && event.target instanceof Node && !filter.contains(event.target)) filter.open = false;
+    };
+    document.addEventListener('pointerdown', closeSourceFilter);
+    return () => document.removeEventListener('pointerdown', closeSourceFilter);
+  }, []);
+
   function openView(next: RadarView) {
-    if (next === activeView) return;
+    if (next === 'deposit') { openDeposit(route.panel, route.kind); return; }
+    if (next === activeView && window.location.pathname + window.location.hash === panelPaths[next]) return;
     window.history.pushState(null, '', panelPaths[next]);
-    setActiveView(next);
+    setRoute(current => ({ view: next, panel: current.panel, kind: current.kind }));
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
-  async function openReport() {
-    if (navigationLocked.current || activeView) return;
-    navigationLocked.current = true;
-    const update = () => {
-      flushSync(() => openView('overview'));
-    };
-    try {
-      if (typeof document.startViewTransition === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        await document.startViewTransition(update).finished.catch(() => {});
-      } else {
-        update();
-      }
-    } finally {
-      navigationLocked.current = false;
-      view.current?.querySelector<HTMLElement>('#radar-report-title')?.focus({ preventScroll: true });
-    }
+  function openDeposit(panel: DepositPanel, kind: ResearchKind = route.kind) {
+    const target = panel === 'archive' ? '/#radar-deposit?panel=archive' : `/#radar-deposit?panel=study&kind=${kind}`;
+    if (activeView === 'deposit' && route.panel === panel && (panel === 'archive' || route.kind === kind) && window.location.pathname + window.location.hash === target) return;
+    window.history.pushState(null, '', target);
+    setRoute({ view: 'deposit', panel, kind });
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
   useEffect(() => {
     const controller = new AbortController();
     async function load() {
       try {
-        const params = new URLSearchParams();
+        const params = new URLSearchParams({ limit: '50' });
         for (const id of selectedSources) params.append('source_id', id);
         const response = await fetch('/api/v1/articles' + (params.size ? '?' + params : ''), { signal: controller.signal });
         if (!response.ok) throw new Error('Article request failed');
@@ -217,16 +202,9 @@ function App() {
   const keyword = query.trim().toLowerCase();
   const filtered = articles.filter(article =>
     (language === 'all' || article.language === language) &&
-    (!onlySaved || saved.has(article.id)) &&
     `${article.title} ${article.summary ?? ''} ${label(article.source_id)}`.toLowerCase().includes(keyword)
   );
-  const reset = () => { setQuery(''); setLanguage('all'); if (onlySaved) openView('overview'); if (selectedSources.length) changeSources([]); };
-  const toggleSaved = (id: string) => setSaved(current => {
-    const next = new Set(current);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    return next;
-  });
+  const reset = () => { setQuery(''); setLanguage('all'); if (selectedSources.length) changeSources([]); };
 
   const sourceCounts = new Map<string, number>();
   for (const article of articles) {
@@ -234,36 +212,36 @@ function App() {
   }
   const rankedSources = [...sourceCounts].sort((a, b) => b[1] - a[1]);
 
-  return <div ref={view}><Theme/>
-    {!activeView ? <RadarOpening lead={articles[0]} onOpen={() => void openReport()}/> : <div className="app-shell radar-report">
+  return <div><Theme/>
+    <div className="app-shell radar-report">
     <aside className="sidebar">
       <div className="brand"><Mark/><div><strong>AI RADAR</strong></div></div>
       <nav className="main-nav" aria-label="资讯视图">
+        <button type="button" className={activeView === 'timeline' ? 'nav-item active' : 'nav-item'} aria-pressed={activeView === 'timeline'} onClick={() => openView('timeline')}>时间线</button>
         <button type="button" className={activeView === 'overview' ? 'nav-item active' : 'nav-item'} aria-pressed={activeView === 'overview'} onClick={() => openView('overview')}>情报总览</button>
-        <button type="button" className={activeView === 'saved' ? 'nav-item active' : 'nav-item'} aria-pressed={activeView === 'saved'} onClick={() => openView('saved')}>收藏</button>
-        <button type="button" className={activeView === 'keywords' ? 'nav-item active' : 'nav-item'} aria-pressed={activeView === 'keywords'} onClick={() => openView('keywords')}>每日关键词</button>
-        <button type="button" className={activeView === 'topics' ? 'nav-item active' : 'nav-item'} aria-pressed={activeView === 'topics'} onClick={() => openView('topics')}>专题跟踪</button>
+        <button type="button" className={activeView === 'deposit' ? 'nav-item active' : 'nav-item'} aria-pressed={activeView === 'deposit'} onClick={() => openView('deposit')}>知识沉淀</button>
+        <button type="button" className={activeView === 'knowledge' ? 'nav-item active' : 'nav-item'} aria-pressed={activeView === 'knowledge'} onClick={() => openView('knowledge')}>知识图谱</button>
       </nav>
     </aside>
 
     <main className="main-area">
-      {activeView === 'topics' ? <TopicBoard/> : activeView === 'keywords' ? <DailyKeywords/> :
+      {activeView === 'timeline' ? <TimelinePanel onOpenKnowledge={() => openView('knowledge')}/> : activeView === 'deposit' ? <KnowledgeDeposit panel={route.panel} studyKind={route.kind} onNavigate={openDeposit}/> : activeView === 'knowledge' ? <KnowledgePanel/> :
       <div className="page-content live-page">
         <header className="page-heading">
           <Signal/>
-          <div className="hero-text"><div className="kicker"><i/> {onlySaved?'SAVED STORIES':'RADAR REPORT'}</div>
-          <h1 id="radar-report-title" tabIndex={-1}>{onlySaved?'我的收藏':'AI 行业情报'}</h1>
-          <p>{feed.status==='ready'?<><b>{onlySaved?filtered.length:articles.length}</b> 篇资讯　 /　 <b>{rankedSources.length}</b> 个来源</>:'情报总览'}</p></div>
+          <div className="hero-text"><div className="kicker"><i/> RADAR REPORT</div>
+          <h1 id="radar-report-title" tabIndex={-1}>AI 行业情报</h1>
+          <p>{feed.status==='ready'?<><b>{articles.length}</b> 篇资讯　 /　 <b>{rankedSources.length}</b> 个来源</>:'情报总览'}</p></div>
         </header>
         <div className="radar-report-grid">
         <section className="panel feed-panel" aria-labelledby="feed-heading" aria-busy={feed.status === 'loading'}>
-          <div className="panel-heading"><div><h2 id="feed-heading">{onlySaved ? '已收藏资讯' : '最新行业资讯'}</h2><p></p></div><button type="button" className="secondary-button" onClick={() => setAttempt(value => value + 1)} disabled={feed.status === 'loading'}>↻　刷新</button></div>
+          <div className="panel-heading"><div><h2 id="feed-heading">最新行业资讯</h2><p></p></div><button type="button" className="secondary-button" onClick={() => setAttempt(value => value + 1)} disabled={feed.status === 'loading'}>↻　刷新</button></div>
           <div className="filter-area live-filters">
             <label className="search-box"><span aria-hidden="true"><svg width="17" height="17" viewBox="0 0 20 20" stroke="currentColor" strokeWidth="1.6" fill="none"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg></span><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="搜索标题、摘要或来源" aria-label="搜索资讯"/></label>
             <select value={language} onChange={event => setLanguage(event.target.value)} aria-label="语言筛选">
               <option value="all">全部语言</option><option value="zh">中文资讯</option><option value="en">英文资讯</option>
             </select>
-            <details className="source-filter">
+            <details ref={sourceFilter} className="source-filter">
               <summary>{selectedSources.length ? `已选 ${selectedSources.length} 个来源` : '全部来源'}</summary>
               <div className="source-filter-menu">
                 <fieldset>
@@ -289,8 +267,8 @@ function App() {
             ? <div className="empty-state" role="status"><strong>暂时还没有新资讯</strong><span>采集任务写入数据库并通过基础校验后，文章会自动显示在这里。</span></div>
             : <>
               <div className="feed-toolbar"><span role="status">符合条件 <strong>{filtered.length}</strong> 条资讯</span><div><span>{lastUpdated ? '更新于 ' + dateFormat.format(lastUpdated) : '等待首次更新'}</span><span className="sort-label">每 5 分钟自动刷新</span></div></div>
-              {filtered.length ? filtered.map(article => <ArticleCard key={article.id} article={article} source={label(article.source_id)} saved={saved.has(article.id)} onSave={() => toggleSaved(article.id)}/>)
-                : <div className="empty-state"><strong>{onlySaved && saved.size === 0 ? '暂无收藏' : '没有匹配的资讯'}</strong><button className="secondary-button" onClick={reset}>查看全部资讯</button></div>}
+              {filtered.length ? filtered.map(article => <ArticleCard key={article.id} article={article} source={label(article.source_id)}/>)
+                : <div className="empty-state"><strong>没有匹配的资讯</strong><button className="secondary-button" onClick={reset}>查看全部资讯</button></div>}
             </>)}
         </section>
         {rankedSources.length > 0 && <aside className="radar-sources" aria-labelledby="radar-sources-title">
@@ -324,7 +302,7 @@ function App() {
         </details>
       </div>}
     </main>
-  </div>}</div>;
+  </div></div>;
 }
 
 createRoot(document.getElementById('root')!).render(<App/>);

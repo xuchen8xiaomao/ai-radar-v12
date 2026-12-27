@@ -8,7 +8,9 @@
     "/api/v1/source-checks",
     "/api/v1/source-checks/",
     "/api/v1/topic-documents",
-    "/api/v1/topic-documents/*"
+    "/api/v1/topic-documents/*",
+    "/api/v1/kg/*",
+    "/api/v1/research/*"
   ],
   "exclude": []
 }

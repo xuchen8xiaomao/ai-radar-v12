@@ -1,10 +1,24 @@
 import { serveTopicDocuments } from "./topic-documents.ts";
+import { serveKnowledgeGraph } from "./knowledge-graph.ts";
+import { serveKnowledgeResearch } from "./knowledge-research.ts";
 import { isSourceId, listSources, recordSourceChecks, sourceHistory } from "./source-health.ts";
 
 export interface Env {
   DB?: D1Database;
   INGEST_TOKEN?: string;
   TOPIC_DOCUMENTS_PASSWORD?: string;
+  KNOWLEDGE_PASSWORD?: string;
+  /** OpenAI-compatible provider for structured keyword generation. Secrets belong in Worker env, never in the repo. */
+  AI_API_KEY?: string;
+  AI_BASE_URL?: string;
+  AI_MODEL?: string;
+  /** Optional DeepSeek-compatible Search API endpoint (POST .../search) used BEFORE generation for web grounding. */
+  AI_SEARCH_URL?: string;
+  AI_SEARCH_API_KEY?: string;
+  /** Explicit local-preview stand-in only. Never enable this on a production Worker. */
+  AI_DEMO_MODE?: string;
+  OPENAI_API_KEY?: string;
+  DEEPSEEK_API_KEY?: string;
 }
 
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), {
@@ -49,8 +63,26 @@ function readLimit(url: URL, fallback: number) {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    if (url.pathname === '/api/v1/kg' || url.pathname.startsWith('/api/v1/kg/'))
+      return serveKnowledgeGraph(request, url, env.DB, env.KNOWLEDGE_PASSWORD ?? env.TOPIC_DOCUMENTS_PASSWORD, tokenMatches, {
+        apiKey: env.AI_API_KEY ?? env.OPENAI_API_KEY ?? env.DEEPSEEK_API_KEY,
+        baseUrl: env.AI_BASE_URL,
+        model: env.AI_MODEL,
+        demoMode: env.AI_DEMO_MODE === 'true',
+        searchUrl: env.AI_SEARCH_URL?.trim() || undefined,
+        searchApiKey: env.AI_SEARCH_API_KEY,
+      });
+    if (url.pathname === '/api/v1/research' || url.pathname.startsWith('/api/v1/research/'))
+      return serveKnowledgeResearch(request, url, env.DB, env.KNOWLEDGE_PASSWORD ?? env.TOPIC_DOCUMENTS_PASSWORD, tokenMatches, {
+        apiKey: env.AI_API_KEY ?? env.OPENAI_API_KEY ?? env.DEEPSEEK_API_KEY,
+        baseUrl: env.AI_BASE_URL,
+        model: env.AI_MODEL,
+        demoMode: env.AI_DEMO_MODE === 'true',
+        searchUrl: env.AI_SEARCH_URL?.trim() || undefined,
+        searchApiKey: env.AI_SEARCH_API_KEY,
+      });
     if (url.pathname === '/api/v1/topic-documents' || url.pathname.startsWith('/api/v1/topic-documents/'))
-      return serveTopicDocuments(request, url, env.DB, env.TOPIC_DOCUMENTS_PASSWORD, tokenMatches);
+      return serveTopicDocuments(request, url, env.DB, env.TOPIC_DOCUMENTS_PASSWORD ?? env.KNOWLEDGE_PASSWORD, tokenMatches);
     if (url.pathname === "/api/v1/health" && request.method === "GET")
       return json({ ok: true, environment: "preview", databaseConfigured: !!env.DB });
 

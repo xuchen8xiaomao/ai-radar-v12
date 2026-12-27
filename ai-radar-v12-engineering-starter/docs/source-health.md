@@ -16,7 +16,7 @@
 ## 接口
 
 - `GET /api/v1/sources` 从 D1 返回来源名称、语言、启用状态、待验证原因、最近尝试与最近成功时间。来源在首个启用了健康上报的采集运行后登记。已有来源会继续显示。
-- `GET /api/v1/articles?source_id=leiphone-ai&source_id=qbitai` 匹配任一选中来源，在服务端先筛选再取最新 50 篇（Pages 的默认上限）。首页的语言、关键词和收藏条件继续应用于已返回的文章。
+- `GET /api/v1/articles?source_id=leiphone-ai&source_id=qbitai` 匹配任一选中来源，在服务端先筛选再取最新 50 篇（Pages 的默认上限）。首页的语言和关键词筛选继续应用于已返回的文章。
 - `GET /api/v1/source-checks?source_id=qbitai&limit=20&offset=0` 返回该来源的采集历史。按时间倒序，默认 20 条，每页最多 50 条，可递增 `offset` 翻页。
 - 采集器经现有授权，在文章入库前上报一批记录。每个启用来源每次运行记录一条，包含完成时间、状态、有效文章数和简短错误码。篇数在跨来源去重和 D1 写入前计算。全来源失败也会上报并保留产物，工作流仍以失败结束。待验证来源展示状态和原因，直到启用时才会开始产生记录。
 - Actions 产物中的 `collector-output.sources.json` 与上报字段对应，dry-run 也会生成。Pages 仅转发三个公开读取接口。
