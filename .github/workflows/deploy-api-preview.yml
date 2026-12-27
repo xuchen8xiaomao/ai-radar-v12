@@ -32,14 +32,13 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID secret"; exit 1; }
       - run: npm install --no-audit --no-fund
       - run: npm run typecheck
-      # Wrangler captures a D1 backup/time-travel bookmark around the apply step.
-      # A manual SQL export is intentionally not run here: the deploy token is
-      # scoped for Workers + D1 migrations, while a separate D1 export permission
-      # is not guaranteed. Current staging content is public feed data only.
-      - name: Apply pending staging D1 migrations
-        run: |
-          npx wrangler d1 migrations list ai-radar-v12-staging --remote
-          npx wrangler d1 migrations apply ai-radar-v12-staging --remote
+      # Schema migrations are a deliberate manual release step, not part of this
+      # workflow: the repository's deploy token is intentionally scoped to Worker
+      # deploys and has no D1 API permission. Before dispatching this workflow on
+      # a release with new SQL, run from apps/api with an authenticated operator:
+      #   npx wrangler d1 export ai-radar-v12-staging --remote --output <backup>
+      #   npx wrangler d1 migrations apply ai-radar-v12-staging --remote
+      # Do not deploy a Worker whose queries need tables that are not migrated yet.
       # Runtime credentials live only in Cloudflare Worker secrets. GitHub stores
       # them encrypted as repository secrets and pipes them over stdin; they are
       # never written into the Worker source, frontend bundle or build output.
