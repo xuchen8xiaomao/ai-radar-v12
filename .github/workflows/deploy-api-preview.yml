@@ -14,7 +14,7 @@ jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: ai-radar-v12-engineering-starter/apps/api
@@ -32,9 +32,80 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID secret"; exit 1; }
       - run: npm install --no-audit --no-fund
       - run: npm run typecheck
+      # The live staging D1 already holds collected articles. Capture a restorable
+      # SQL snapshot before the schema/data migrations run. Current data is public
+      # feed content; keep the artifact short-lived because future runs may also
+      # contain private research records.
+      - name: Backup staging D1 before migrations
+        run: |
+          mkdir -p artifacts
+          npx wrangler d1 export ai-radar-v12-staging --remote --skip-confirmation --output=artifacts/ai-radar-v12-staging-before-${{ github.run_id }}.sql
+          ls -lh artifacts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ai-radar-v12-staging-d1-backup-${{ github.run_id }}
+          path: ai-radar-v12-engineering-starter/apps/api/artifacts/*.sql
+          retention-days: 1
+          if-no-files-found: error
+      - name: Apply pending staging D1 migrations
+        run: |
+          npx wrangler d1 migrations list ai-radar-v12-staging --remote
+          npx wrangler d1 migrations apply ai-radar-v12-staging --remote
+      # Runtime credentials live only in Cloudflare Worker secrets. GitHub stores
+      # them encrypted as repository secrets and pipes them over stdin; they are
+      # never written into the Worker source, frontend bundle or build output.
+      - name: Sync staging Worker secrets
+        shell: bash
+        env:
+          KNOWLEDGE_PASSWORD: ${{ secrets.KNOWLEDGE_PASSWORD }}
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+          AI_BASE_URL: ${{ secrets.AI_BASE_URL }}
+          AI_MODEL: ${{ secrets.AI_MODEL }}
+          AI_SEARCH_URL: ${{ secrets.AI_SEARCH_URL }}
+          AI_SEARCH_API_KEY: ${{ secrets.AI_SEARCH_API_KEY }}
+        run: |
+          set -euo pipefail
+          for name in KNOWLEDGE_PASSWORD AI_API_KEY AI_BASE_URL AI_MODEL AI_SEARCH_URL; do
+            value="${!name:-}"
+            if [ -z "$value" ]; then
+              echo "::error::Missing required repository secret $name"
+              exit 1
+            fi
+            printf '%s' "$value" | npx wrangler secret put "$name"
+          done
+          if [ -n "${AI_SEARCH_API_KEY:-}" ]; then
+            printf '%s' "$AI_SEARCH_API_KEY" | npx wrangler secret put AI_SEARCH_API_KEY
+          fi
       - name: Deploy staging Worker
         run: npx wrangler deploy
-      - name: Verify staging Worker health
+      - name: Verify staging Worker health, schema and routes
         run: |
-          curl --fail --silent --show-error https://ai-radar-v12-preview-api.xuchen8xiaomao.workers.dev/api/v1/health
-          curl --fail --silent --show-error https://ai-radar-v12-preview-api.xuchen8xiaomao.workers.dev/api/v1/sources
+          set -euo pipefail
+          base=https://ai-radar-v12-preview-api.xuchen8xiaomao.workers.dev/api/v1
+          curl --fail --silent --show-error "$base/health"
+          echo
+          curl --fail --silent --show-error "$base/sources" > /dev/null
+          # Knowledge graph reads hit the migrated D1 tables. Before the release
+          # this returned a 500/404 because the Worker was older than the schema.
+          curl --fail --silent --show-error "$base/kg/session"
+          echo
+          curl --fail --silent --show-error "$base/kg/entries" | node -e 'const fs=require("fs");const j=JSON.parse(fs.readFileSync(0,"utf8"));if(!Array.isArray(j.items)||j.items.length<100)process.exit(1);console.log("knowledge graph entries:",j.items.length)'
+          # Research is private by design: unauthenticated reads must be rejected.
+          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' "$base/research/capabilities")
+          test "$status" = "401"
+          echo "research route reachable and protected (401 without admin session)"
+      - name: Verify admin login and AI configuration
+        env:
+          ADMIN_PASSWORD: ${{ secrets.KNOWLEDGE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          base=https://ai-radar-v12-preview-api.xuchen8xiaomao.workers.dev/api/v1
+          cookie=$(mktemp)
+          trap 'rm -f "$cookie"' EXIT
+          payload=$(node -e 'process.stdout.write(JSON.stringify({password:process.env.ADMIN_PASSWORD}))')
+          status=$(curl --silent --show-error --output /tmp/login.json --write-out '%{http_code}' -c "$cookie" -H 'content-type: application/json' --data "$payload" "$base/kg/login")
+          test "$status" = "200"
+          echo "admin login: 200"
+          curl --fail --silent --show-error -b "$cookie" "$base/research/capabilities"
+          echo
+          curl --fail --silent --show-error -b "$cookie" "$base/kg/skills" | node -e 'const fs=require("fs");const j=JSON.parse(fs.readFileSync(0,"utf8"));const p=j.provider||{};if(p.mode!=="live"){console.error("AI provider is not live:",p.mode||"unknown");process.exit(1)}console.log("AI provider:",p.mode,p.model)'
