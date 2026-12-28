@@ -47,6 +47,8 @@ crons = ["0 0 * * *"]
 - 30 分钟内已有 `running` 任务时拒绝并发（手动接口返回 409 `already_running`）。
 - 首次启用时历史积压较多：**每轮最多 AI 处理 24 个 pending 仓库**（`GITHUB_MONITOR_MAX_TRIAGE` 可调，手动接口可传 `limit` 1–60），每批 6 个（`GITHUB_MONITOR_BATCH_SIZE` 1–10）。剩余仓库保留 `pending`，后续每天继续，不会丢失；一轮内优先处理 Star 更高的仓库。
 - AI 网关临时超时/5xx 时任务为 `partial`，仓库保持 `pending` 且不消耗“无效输出”重试次数；结构化输出连续无效最多 3 次后标记 `invalid`，不会写入猜测内容。
+- **Workers Free 的 50 次出站 fetch 预算**：一次调用包含 7 个 Search、3 个 Trending 页面、Trending-only 仓库的 Repos API 补全和 AI 调用（每批最坏情况两次：首次预算 + `finish_reason=length` 后的大预算重试）。`githubMonitorRequestPlan()` 在运行开始时预留最坏模型调用数，其余才是本轮元数据补全次数；默认 24/6 配置下补全预算为 30 次。历史已保存的 Trending 元数据直接复用，不再重复请求。若手动 `limit` 很大而 batch 很小，会自动加宽 batch（最多 10 条），而不是越过平台限制或丢弃 AI 待处理项。
+- 元数据补全因预算或临时 API 错误未完成时，仓库保留 `triage_status=pending / decision=pending / decision_reason=awaiting_github_metadata`，不会送给模型、也不会永久标记 skipped；下一轮优先用 GitHub 创建日期补全后正常进入 AI 队列。在线 `status` 分别返回 `pending`（全部待处理）、`triageReady`（元数据齐全可进入 AI）和 `awaitingMetadata`。
 
 ## 3. 完整处理链路
 
@@ -57,11 +59,12 @@ Cron 00:00 UTC / 管理员手动运行
 并行/顺序读取 10 个 GitHub 榜单
         │
         ├─ Search API 返回完整元数据（id/name/desc/topics/lang/star/fork/created/pushed）
-        └─ Trending HTML 解析 owner/repo、描述、语言、Star、Fork、周期新增 Star；缺失元数据用 Repos API 补齐
+        └─ Trending HTML 解析 owner/repo、描述、语言、Star、Fork、周期新增 Star；缺失元数据用 Repos API 补齐（受 50-fetch 预算约束，先复用已存元数据）
         │
         ▼
 按 full_name 聚合去重，写入 gh_repos（全量仓库观察）与 gh_monitor_rankings（本轮每个来源的名次）
         │
+        ├─ 缺少可靠创建日期 → decision=pending / reason=awaiting_github_metadata（后续运行补全，不调用模型）
         ├─ created_at < 2020-01-01 → skipped（保持知识图谱 2020+ 的时间线范围）
         ├─ 宽口径榜单先过 AI 关键词/topics 预筛（纯教程、无关项目直接 not_ai）
         └─ 潜在 AI 仓库进入 pending
@@ -124,10 +127,10 @@ Cron 00:00 UTC / 管理员手动运行
 2. `aiRelated=true`，category 为三个合法类别之一，summary/importance/attributes/name 通过严格校验。
 3. `normalizeDisplayName(name)` 后通过 `isCanonicalDisplayName`。
 4. **不命中现有词条**：复用知识图谱 `nameTaken`，大小写不敏感比较完整规范名，并比较英文主名（English head）。因此已有 `OpenClaw`、`Agent Skills智能体技能`、`AGENTS.md智能体指南文件` 等会跳过；`Ontology` 与 `Ontology本体` 视为重复。刚插入的新词条立即进入比较集合，同一轮不同仓库产出的同名候选也只会插入一次。
-5. 仓库创建日期是真实 ISO 日期，并在 2020-01-01 到当前时间线范围内；早于 2020 的成熟项目（如 TensorFlow）标记 `before_timeline_scope`，不扰动 2020+ 时间线；缺少可靠日期的仓库标记 `missing_github_metadata` 不写入。
+5. 仓库创建日期是真实 ISO 日期，并在 2020-01-01 到当前时间线范围内；早于 2020 的成熟项目（如 TensorFlow）标记 `before_timeline_scope`，不扰动 2020+ 时间线；缺少可靠日期的仓库保持 `pending / awaiting_github_metadata`，不调用模型也不写入，后续运行补全后继续（早期版本的 `missing_github_metadata` 记录遇到新元数据时自动恢复为 pending）。
 6. 写入使用 `kg_entries` 原有约束；`appeared_on` 采用 GitHub 仓库创建日期（表示其最早公开仓库时间），时间为本轮 UTC 时间；ID 为随机 UUID。
 
-`decision` 取值：`pending / inserted / duplicate / not_ai / skipped / invalid / error`。`duplicate` 保存模型建议的 `candidate_name` 和原因，但不改 `kg_entries`；`inserted` 保存新 `kg_entry_id`。原本已有词条从不被更新或覆盖。重复运行同一天榜单，`newRepos=0`，已有 processed 仓库全部跳过；待处理队列继续推进。
+`decision` 取值：`pending / inserted / duplicate / not_ai / skipped / invalid / error`。`duplicate` 保存模型建议的 `candidate_name` 和原因，但不改 `kg_entries`；`inserted` 保存新 `kg_entry_id`。原本已有词条从不被更新或覆盖。重复运行同一天榜单，`newRepos=0`，已有 processed 仓库全部跳过；待处理队列继续推进。`pending` 中可能有一部分仍在等待 GitHub 元数据（`decision_reason=awaiting_github_metadata`），它们不占用每轮 AI `limit`；`not_ai` 仅表示预筛或模型判断不相关，不等于从知识图谱删除。
 
 ## 6. 数据表（`0018_github_leaderboard_monitor.sql`）
 
@@ -145,12 +148,12 @@ Cron 00:00 UTC / 管理员手动运行
 |---|---|---|
 | `DB` | 是 | 现有 staging D1；先应用迁移 0018 |
 | `AI_API_KEY` / `AI_BASE_URL` / `AI_MODEL` | AI 总结必需 | 复用已有真实模型配置；未配置时监控仍采集榜单和记录观察，但 pending 不处理、run 为 partial |
-| `GITHUB_TOKEN` | 推荐，可选 | Fine-grained 只读 public repo 即可；提高 API 限额并减少匿名限流。不是必需，未配置可运行但首次 3 个 Trending 页面的补全请求与 7 个 Search 请求需在限额内 |
+| `GITHUB_TOKEN` | 推荐，可选 | Fine-grained 只读 public repo 即可；提高 API 限额并减少匿名限流。不是必需，未配置可运行但首次 3 个 Trending 页面的补全请求与 7 个 Search 请求需在限额内。**线上目前未配置**，实测手动运行 10/10 来源成功；若后续出现 `github_search_http_403` 或补全持续失败，应添加只读 token（用 `wrangler secret put GITHUB_TOKEN` 或 GitHub Actions 加密 secret，严禁写进前端） |
 | `GITHUB_MONITOR_MAX_TRIAGE` | 否 | 每轮最多 AI 处理多少 pending 仓库，默认 24 |
 | `GITHUB_MONITOR_BATCH_SIZE` | 否 | 每次模型调用包含多少仓库，默认 6，最大 10 |
 | `KNOWLEDGE_PASSWORD` 或 `TOPIC_DOCUMENTS_PASSWORD` | 管理接口 | 沿用已有管理员 cookie 鉴权 |
 
-这些值放 Worker 环境变量/secrets（本地 `.dev.vars`，且已被 gitignore）。不要把 token 写入前端。
+这些值放 Worker 环境变量/secrets（本地 `.dev.vars`，且已被 gitignore）。不要把 token 写入前端。`GITHUB_MONITOR_MAX_TRIAGE` / `BATCH_SIZE` 仍按上表解析，但实际运行会经过 `githubMonitorRequestPlan()`：必要时自动加宽 batch，确保 10 个榜单请求 + 最坏 AI 重试 + 元数据补全不超过 Free 计划单次 50 个 fetch；不要通过 `[limits]` 提高限额，线上账户为 Free 计划且该配置会被拒绝。
 
 ## 8. 管理接口
 
@@ -158,7 +161,7 @@ Cron 00:00 UTC / 管理员手动运行
 
 | Method | Path | 说明 |
 |---|---|---|
-| GET | `/status` | 10 个来源列表、cron 配置、AI/GitHub token 是否配置、各 decision 数量、总 pending、最近 60 条已插入记录、最近 12 次运行及统计 |
+| GET | `/status` | 10 个来源列表、cron 配置、AI/GitHub token 是否配置、各 decision 数量、总 `pending`、可进入 AI 的 `triageReady`、等待元数据的 `awaitingMetadata`、最近 60 条已插入记录、最近 12 次运行及统计（含 `enrichmentRequests` / `enrichmentDeferred` / `awaitingMetadata`） |
 | POST | `/run` | 手动运行一次；可传 `{ "limit": 1..60 }` 限制本轮 AI 处理数。成功/partial 返回 200 `{run}`，已有运行 409，整轮失败 502 |
 
 手动运行示例：
@@ -184,16 +187,21 @@ curl.exe -b cookies.txt -H "content-type: application/json" -d '{"limit":4}' `
 - 新写入的 7 个词条：`REA`（product，88）、`Superpowers`（concept，88）、`ECC`（concept，88）、`DeepSeek Harness`（technology，88）、`Hermes Agent`（product，84）、`OpenCode`（product，88）、`Firecrawl`（product，86）。人工核对了摘要、类别、日期（均为 GitHub 创建日期）、重要性与属性。
 - 真实被查重跳过的例子：`openclaw/openclaw → OpenClaw`、`mattpocock/skills → Agent Skills智能体技能`、`multica-ai/andrej-karpathy-skills → AGENTS.md智能体指南文件`，均 `duplicate`，没有产生重复词条。
 - AI 网关曾出现一批结构化条目全部无效，任务没有写入任何内容，保持 pending；修复空批次自动重试后同一批成功。模型曾错误在 ECC/Hermes Agent 新词条摘要末尾写“命中已有词条/跳过入库”，提示词已明确禁止，写入前再剥离矛盾句，并用本地 API 修正了这两条测试生成摘要；后续 OpenCode/Firecrawl 摘要已复核无此问题。
-- 管理接口：匿名 401、管理员 200；手动运行与定时触发共用同一 `runGithubMonitor`。Cron 已于 `wrangler.toml` 配置，远端尚未部署因此未实际触发远端定时任务。
-- 自动化测试：`github-monitor.test.js` 覆盖 10 来源配置、Trending HTML 解析、AI 预筛、采用下限权重、矛盾摘要清理、严格 triage 解析与重试、管理鉴权。
+- 管理接口：匿名 401、管理员 200；手动运行与定时触发共用同一 `runGithubMonitor`。本地验证阶段远端尚未部署；线上发布记录见第 10 节。
+- 自动化测试：`github-monitor.test.js` 覆盖 10 来源配置、Trending HTML 解析、AI 预筛、采用下限权重、矛盾摘要清理、严格 triage 解析与重试、管理鉴权，以及所有受支持 `limit/batch` 组合下的 Free-plan fetch 预算不超限。
 
 验证用真实运行在本地写入了上述 7 个新词条；118 个 pending 是刻意留给后续每日 cron 的积压队列，不是失败。 
 
-## 10. 部署清单（本次未执行远端）
+## 10. 线上发布记录（2026-12-28）
 
-1. 应用 D1 迁移 `0018_github_leaderboard_monitor.sql` 到 staging。
-2. 确认 Worker 已有 live AI 配置；建议设置 `GITHUB_TOKEN`（只读公开仓库即可），严禁写入前端。
-3. `wrangler deploy` 上传新版 Worker，确认 Cloudflare Dashboard 的 Triggers/Cron 显示 `0 0 * * *`。
-4. 如需控制首轮成本，可设置 `GITHUB_MONITOR_MAX_TRIAGE`（例如 12 或 24）；不需要在前端操作。
-5. 登录后 `GET /api/v1/github-monitor/status` 确认 `configured.ai=true`、10 个来源、cron；可先 `POST /run {"limit":4}` 小批量观察 inserted/duplicate 与知识图谱新词条，再等每日运行。
-6. 定期查看 status 中 pending 与 error；若持续 `github_search_http_403`，配置 GitHub token；若 AI 连续失败，检查 AI 网关/模型与额度。待处理积压会按每个每日窗口自动推进。
+已发布到 `ai-radar-v12-preview.pages.dev` / `ai-radar-v12-preview-api.xuchen8xiaomao.workers.dev`，线上 D1 是知识图谱唯一真源；没有把本地实验词条导入线上。
+
+1. **迁移与备份**：先用 `wrangler d1 export` 备份线上 staging D1（迁移前 5,079,565 bytes，含当时已有的采集/研究数据），再应用 `0018_github_leaderboard_monitor.sql`。迁移只新增 `gh_monitor_runs / gh_repos / gh_monitor_rankings` 三张表，迁移前 `kg_entries=184`，监控三表为空。
+2. **Worker 与定时任务**：部署 `ai-radar-v12-preview-api`，Wrangler 输出确认 `schedule: 0 0 * * *`。线上已配置既有 AI 密钥和管理员密码；`GITHUB_TOKEN` 未配置。
+3. **同源管理入口**：Pages 新增 `functions/api/v1/github-monitor/[[path]].js` 网关并加入 `_routes.json`；`GET /api/v1/github-monitor/status` 匿名返回 401，管理员 cookie 返回 200，`configured.ai=true`、`configured.githubToken=false`、`sources=10`、`cron="0 0 * * *"`。
+4. **首次线上验证发现并修复的问题**：首轮手动运行成功采集 10/10 来源（279 条观察 / 200 个唯一仓库），但 AI triage 返回 `partial / ai:ai_unavailable`。通过 `wrangler tail` 与安全的诊断日志确认根因是 **Workers Free 单次调用最多 50 个 subrequest**：7 Search + 3 Trending + 42 个 Trending-only 元数据补全已经耗尽额度，AI fetch 被平台拒绝，并非模型或密钥故障。独立 AI 对话仍正常（deepseek-flash，实时检索 5 个来源）。曾尝试通过 `[limits] subrequests` 调高，但 Free 计划拒绝该配置，已回退并改为代码内预算控制。
+5. **修复内容**：运行时 `githubMonitorRequestPlan()` 预留最坏 AI 重试次数，再决定元数据补全预算；复用已保存的 Trending 元数据；过小 batch 自动加宽；缺元数据的仓库保持 `pending / awaiting_github_metadata` 可恢复；早期误标 `missing_github_metadata` 的记录自动恢复为 pending。`completeResearch` 的 catch 现在只记录截断后的错误名称/消息与 token 预算等安全诊断，不记录请求体或凭据。
+6. **修复后线上实测**：`POST /api/v1/github-monitor/run {"limit":2}` → HTTP 200，`run.status=completed`，10/10 来源成功，279 条观察 / 200 个唯一仓库，`enrichmentRequests=2`、`invalid=0`、无错误。AI 插入 `REA`（`morluto/rea`，product，importance 88，appeared_on 2026-04-14，attributes: Agent Skills / Binary Analysis / CLI / MCP / Reverse Engineering / Security），并把 `openclaw/openclaw` 正确判为 `OpenClaw` 的 `duplicate`。线上知识图谱从 184 增至 **185**，原有 184 条未被改写。
+7. **验证后的队列**：`runs=4`（3 次早期 partial 诊断运行留在审计记录中，1 次 completed），`inserted=1, duplicate=1, not_ai=23, skipped=46, pending=129`，其中 `triageReady=128, awaitingMetadata=1`；该仓库下一轮会自动重试元数据补全，不消耗 AI 额度。下一次自动 cron 为 2026-12-29 00:00 UTC（北京时间 08:00）。
+
+后续运维：定期查看 status 的 `pending / triageReady / awaitingMetadata / error` 与 runs；若持续 `github_search_http_403` 或缺元数据，配置只读 `GITHUB_TOKEN`；若 AI 失败，先看 run.error（`ai_timeout / ai_upstream_error / ai_unavailable / ai_invalid_output`）与 Worker tail，再检查网关/额度。不要把 `GITHUB_TOKEN` 或任何 AI key 写入前端、仓库或日志。

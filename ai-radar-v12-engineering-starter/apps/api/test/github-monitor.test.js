@@ -1,10 +1,27 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  GITHUB_LEADERBOARD_SOURCES, githubImportance, isLikelyAiRepo, parseTrendingRepos, sanitizeInsertedSummary,
+  GITHUB_LEADERBOARD_SOURCES, WORKER_SUBREQUEST_BUDGET, githubImportance, githubMonitorRequestPlan, isLikelyAiRepo, parseTrendingRepos, sanitizeInsertedSummary,
 } from '../src/github-monitor.ts';
 import { buildGithubTriageMessages, parseGithubTriageItems, triageGithubRepos } from '../src/github-monitor-ai.ts';
 import worker from '../src/index.ts';
+
+test('GitHub monitor stays inside the Free Workers fetch budget for every supported manual/env tuning combination', () => {
+  const defaultPlan = githubMonitorRequestPlan(24, 6);
+  assert.deepEqual({ requested: defaultPlan.requested, batchSize: defaultPlan.batchSize, aiBatches: defaultPlan.aiBatches, reservedModelRequests: defaultPlan.reservedModelRequests, enrichmentBudget: defaultPlan.enrichmentBudget },
+    { requested: 24, batchSize: 6, aiBatches: 4, reservedModelRequests: 8, enrichmentBudget: 30 });
+  for (const maxTriage of [1, 2, 12, 24, 60]) {
+    for (const configuredBatch of [1, 2, 4, 6, 10]) {
+      const plan = githubMonitorRequestPlan(maxTriage, configuredBatch);
+      assert.ok(plan.batchSize >= 1 && plan.batchSize <= 10 && plan.batchSize >= configuredBatch, `batch ${configuredBatch} → ${plan.batchSize}`);
+      assert.ok(plan.aiBatches <= 16 && plan.reservedModelRequests === plan.aiBatches * 2);
+      assert.ok(GITHUB_LEADERBOARD_SOURCES.length + plan.enrichmentBudget + plan.reservedModelRequests <= WORKER_SUBREQUEST_BUDGET);
+      assert.ok(plan.requested <= plan.aiBatches * plan.batchSize, 'the widened batch still fits every requested repository');
+    }
+  }
+  // A tiny configured batch is widened instead of silently dropping AI triage or overflowing the platform limit.
+  assert.equal(githubMonitorRequestPlan(60, 1).batchSize, 4);
+});
 
 test('GitHub monitor covers official Trending plus Search-derived total, fork, rising and AI topic leaderboards', () => {
   assert.equal(GITHUB_LEADERBOARD_SOURCES.length, 10);

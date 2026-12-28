@@ -31,6 +31,7 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_API_TOKEN secret"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID secret"; exit 1; }
       - run: npm install --no-audit --no-fund
+      - run: npm test
       - run: npm run typecheck
       # Schema migrations are a deliberate manual release step, not part of this
       # workflow: the repository's deploy token is intentionally scoped to Worker

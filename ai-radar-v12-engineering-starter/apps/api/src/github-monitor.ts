@@ -60,7 +60,32 @@ type TriageStats = {
   inserted: { repo: string; name: string; category: string; importance: number; stars: number }[];
   duplicates: { repo: string; name: string; reason: string }[];
   notRelated: number; skipped: number; invalid: number; errors: string[];
+  /** Free Workers plan: outbound fetches are capped per invocation. Trending cards without metadata are retried on later runs. */
+  enrichmentRequests: number; enrichmentDeferred: number; awaitingMetadata: number;
 };
+
+/** Cloudflare Workers Free allows 50 fetch subrequests per invocation. D1 binding calls do not count. */
+export const WORKER_SUBREQUEST_BUDGET = 50;
+/** Keep two fetches of headroom for an unexpected provider/API redirect or retry. */
+const SUBREQUEST_SAFETY_MARGIN = 2;
+/** One triage batch can call the model twice (first budget, then the larger-budget retry). */
+const MAX_TRIAGE_CALLS_PER_BATCH = 2;
+const MAX_TRIAGE_BATCHES = 16;
+
+/**
+ * Size a run so collection (10 feeds) + Trending metadata enrichment + every possible model retry stays within
+ * the Free plan's 50 outbound fetches. A large maxTriage with a tiny batch size widens the batch instead of
+ * dropping repositories; the model schema accepts up to 12 repositories per call.
+ */
+export function githubMonitorRequestPlan(maxTriageValue: number, batchSizeValue: number) {
+  const requested = Math.min(60, Math.max(1, Math.trunc(Number.isFinite(maxTriageValue) ? maxTriageValue : 24)));
+  let batchSize = Math.min(10, Math.max(1, Math.trunc(Number.isFinite(batchSizeValue) ? batchSizeValue : 6)));
+  if (Math.ceil(requested / batchSize) > MAX_TRIAGE_BATCHES) batchSize = Math.min(10, Math.ceil(requested / MAX_TRIAGE_BATCHES));
+  const aiBatches = Math.ceil(requested / batchSize);
+  const reservedModelRequests = aiBatches * MAX_TRIAGE_CALLS_PER_BATCH;
+  const enrichmentBudget = Math.max(0, WORKER_SUBREQUEST_BUDGET - GITHUB_LEADERBOARD_SOURCES.length - reservedModelRequests - SUBREQUEST_SAFETY_MARGIN);
+  return { requested, batchSize, aiBatches, reservedModelRequests, enrichmentBudget };
+}
 export type GithubMonitorRun = { id: string; trigger: 'cron' | 'manual'; status: 'completed' | 'partial' | 'failed'; stats: TriageStats; error?: string };
 
 const AI_SIGNAL = /(?:^|[^a-z])(ai|a\.i\.|llm|llms|gpt|chatgpt|claude|codex|gemini|copilot|openai|anthropic|deepseek|qwen|gemma|llama|mistral|ollama|langchain|rag|mcp|agent|agents|agentic|agent-skills|machine[- ]learning|deep[- ]learning|neural|transformer|embedding|embeddings|generative|prompt[- ]engineering|fine[- ]tun(?:e|ing)|inference|vector[- ]database)(?:[^a-z]|$)/i;
@@ -208,7 +233,7 @@ async function insertKnowledgeEntry(db: D1Database, item: GithubTriageItem & { c
 }
 
 function emptyStats(): TriageStats {
-  return { sources: [], observations: 0, uniqueRepos: 0, newRepos: 0, pendingBeforeTriage: 0, aiRequested: 0, inserted: [], duplicates: [], notRelated: 0, skipped: 0, invalid: 0, errors: [] };
+  return { sources: [], observations: 0, uniqueRepos: 0, newRepos: 0, pendingBeforeTriage: 0, aiRequested: 0, inserted: [], duplicates: [], notRelated: 0, skipped: 0, invalid: 0, errors: [], enrichmentRequests: 0, enrichmentDeferred: 0, awaitingMetadata: 0 };
 }
 
 /**
@@ -223,6 +248,10 @@ export async function runGithubMonitor(env: GithubMonitorEnv, options: { trigger
   const stats = emptyStats();
   const runId = crypto.randomUUID();
   const fetchImpl = options.fetchImpl ?? fetch;
+  // Plan before any outbound fetch: the Free plan caps total fetch() subrequests per invocation.
+  const requestedSetting = options.maxTriage ?? (Number(env.GITHUB_MONITOR_MAX_TRIAGE ?? 24) || 24);
+  const batchSetting = options.batchSize ?? (Number(env.GITHUB_MONITOR_BATCH_SIZE ?? 6) || 6);
+  const plan = githubMonitorRequestPlan(requestedSetting, batchSetting);
   const recentRunning = await db.prepare("SELECT id FROM gh_monitor_runs WHERE status = 'running' AND started_at > ? LIMIT 1").bind(new Date(now.getTime() - 30 * 60 * 1000).toISOString()).first<{ id: string }>();
   if (recentRunning) return { id: recentRunning.id, trigger: options.trigger, status: 'partial', stats, error: 'already_running' };
   await db.prepare("INSERT INTO gh_monitor_runs (id, trigger, started_at, status, stats_json) VALUES (?, ?, ?, 'running', '{}')").bind(runId, options.trigger, nowIso).run();
@@ -256,12 +285,30 @@ export async function runGithubMonitor(env: GithubMonitorEnv, options: { trigger
       } else aggregated.set(key, { ...repo, observations: [observation] });
     };
     for (const source of collected) for (const repo of source.repos) merge(repo, { sourceKey: source.key, rank: repo.rank, starsGained: repo.starsGained, aiTopic: repo.aiTopic });
+    // Read stored metadata first: yesterday's enriched Trending repos need no API call today.
+    const existingRows = await db.prepare('SELECT * FROM gh_repos').all<RepoRow>();
+    const existingById = new Map(existingRows.results.map(row => [row.repo_id, row]));
+    const existingByFullName = new Map(existingRows.results.map(row => [row.full_name.toLowerCase(), row]));
     for (const source of collected.filter(source => source.key.startsWith('trending-'))) {
       for (const repo of source.repos) {
         const key = repo.fullName.toLowerCase();
         const group = aggregated.get(key);
         if (!group) continue;
         if (!group.repoId || !group.createdAt) {
+          const known = existingByFullName.get(key);
+          if (known?.github_created_at) {
+            aggregated.set(key, {
+              ...group,
+              repoId: group.repoId || known.repo_id,
+              createdAt: group.createdAt || known.github_created_at,
+              pushedAt: group.pushedAt ?? known.github_pushed_at,
+              topics: group.topics.length ? group.topics : safeParseArray<string>(known.topics_json),
+              language: group.language ?? known.language,
+            });
+            continue;
+          }
+          if (stats.enrichmentRequests >= plan.enrichmentBudget) { stats.enrichmentDeferred++; continue; }
+          stats.enrichmentRequests++;
           const enriched = await enrichTrendingRepo({ ...group, aiTopic: group.observations.some(observation => observation.aiTopic), rank: repo.rank, sourceKey: source.key }, env, fetchImpl);
           if (enriched) {
             const observations = group.observations;
@@ -273,8 +320,6 @@ export async function runGithubMonitor(env: GithubMonitorEnv, options: { trigger
     stats.uniqueRepos = aggregated.size;
 
     // ── 3. Persist repositories + ranking observations ────────────────────────
-    const existingRows = await db.prepare('SELECT * FROM gh_repos').all<RepoRow>();
-    const existingById = new Map(existingRows.results.map(row => [row.repo_id, row]));
     const writes: D1PreparedStatement[] = [];
     const rankingWrites: D1PreparedStatement[] = [];
     for (const repo of aggregated.values()) {
@@ -288,12 +333,21 @@ export async function runGithubMonitor(env: GithubMonitorEnv, options: { trigger
         const sources = [...new Set([...safeParseArray(existing.source_keys_json), ...sourceKeys])];
         let triageStatus = existing.triage_status; let decision = existing.decision; let reason = existing.decision_reason;
         if (triageStatus === 'processed' && decision === 'not_ai' && reason === 'prefilter_no_ai_signal' && aiTopic) { triageStatus = 'pending'; decision = 'pending'; reason = null; }
+        // Metadata can be unavailable when a Trending enrichment was deferred by the subrequest budget or a transient API error.
+        // Those repositories stay recoverable; never leave them permanently skipped or send metadata-less rows to the model.
+        if (triageStatus === 'processed' && decision === 'skipped' && (reason === 'missing_github_metadata' || reason === 'awaiting_github_metadata')) {
+          triageStatus = 'pending'; decision = 'pending'; reason = repo.createdAt ? null : 'awaiting_github_metadata';
+        }
+        if (triageStatus === 'pending' && reason === 'awaiting_github_metadata') {
+          if (repo.createdAt) reason = null;
+          stats.awaitingMetadata++;
+        }
         writes.push(db.prepare(`UPDATE gh_repos SET full_name=?, html_url=?, description=?, language=?, topics_json=?, stars=?, forks=?, stars_gained=?, github_created_at=COALESCE(github_created_at, ?), github_pushed_at=COALESCE(?, github_pushed_at), last_seen_at=?, source_keys_json=?, triage_status=?, decision=?, decision_reason=?, updated_at=? WHERE repo_id=?`)
           .bind(repo.fullName, repo.htmlUrl, repo.description, repo.language, JSON.stringify(repo.topics), repo.stars, repo.forks, repo.starsGained ?? existing.stars_gained, repo.createdAt || null, repo.pushedAt, nowIso, JSON.stringify(sources), triageStatus, decision, reason, nowIso, repoId));
       } else {
         const createdAt = isoDateOnly(repo.createdAt);
         let triageStatus: 'pending' | 'processed' = 'pending'; let decision = 'pending'; let reason: string | null = null;
-        if (!createdAt) { triageStatus = 'processed'; decision = 'skipped'; reason = 'missing_github_metadata'; stats.skipped++; }
+        if (!createdAt) { triageStatus = 'pending'; decision = 'pending'; reason = 'awaiting_github_metadata'; stats.awaitingMetadata++; }
         else if (createdAt < '2020-01-01') { triageStatus = 'processed'; decision = 'skipped'; reason = 'before_timeline_scope'; stats.skipped++; }
         else if (!aiTopic && !isLikelyAiRepo(repo)) { triageStatus = 'processed'; decision = 'not_ai'; reason = 'prefilter_no_ai_signal'; }
         if (triageStatus === 'processed' && decision === 'not_ai' && reason === 'prefilter_no_ai_signal') stats.notRelated++;
@@ -308,9 +362,9 @@ export async function runGithubMonitor(env: GithubMonitorEnv, options: { trigger
     for (const group of chunk([...writes, ...rankingWrites], 50)) await db.batch(group);
 
     // ── 4. AI triage of pending repos (bounded per run; rest stay pending) ─────
-    const requested = Math.min(60, Math.max(1, Math.trunc(options.maxTriage ?? (Number(env.GITHUB_MONITOR_MAX_TRIAGE ?? 24) || 24))));
-    const batchSize = Math.min(10, Math.max(1, Math.trunc(options.batchSize ?? (Number(env.GITHUB_MONITOR_BATCH_SIZE ?? 6) || 6))));
-    const pendingRows = await db.prepare("SELECT * FROM gh_repos WHERE triage_status = 'pending' ORDER BY stars DESC, repo_id ASC LIMIT ?").bind(requested).all<RepoRow>();
+    const { requested, batchSize } = plan;
+    // Repositories still waiting for GitHub metadata stay pending but are not sent to the model yet.
+    const pendingRows = await db.prepare("SELECT * FROM gh_repos WHERE triage_status = 'pending' AND github_created_at IS NOT NULL AND github_created_at >= '2020-01-01' ORDER BY stars DESC, repo_id ASC LIMIT ?").bind(requested).all<RepoRow>();
     stats.pendingBeforeTriage = pendingRows.results.length;
     const aiConfig: KnowledgeAiConfig = { apiKey: env.AI_API_KEY ?? env.OPENAI_API_KEY ?? env.DEEPSEEK_API_KEY, baseUrl: env.AI_BASE_URL, model: env.AI_MODEL };
     if (pendingRows.results.length && !aiConfig.apiKey) {
@@ -408,11 +462,12 @@ export async function serveGithubMonitor(request: Request, url: URL, env: Github
   if (!(await isAdmin(request, secret, matches))) return monitorJson({ error: 'unauthorized' }, 401);
   if (!env.DB) return monitorJson({ error: 'staging_database_not_configured' }, 503);
   if (url.pathname === base + '/status' && request.method === 'GET') {
-    const [runs, counts, inserted, pending] = await Promise.all([
+    const [runs, counts, inserted, pending, readiness] = await Promise.all([
       env.DB.prepare('SELECT id, trigger, started_at, finished_at, status, stats_json, error FROM gh_monitor_runs ORDER BY started_at DESC LIMIT 12').all<any>(),
       env.DB.prepare('SELECT decision, COUNT(*) AS count FROM gh_repos GROUP BY decision').all<{ decision: string | null; count: number }>(),
       env.DB.prepare("SELECT r.full_name, r.html_url, r.stars, r.candidate_name, r.category, r.importance, r.decision_reason, r.kg_entry_id, r.processed_at FROM gh_repos r WHERE r.decision='inserted' ORDER BY r.processed_at DESC, r.stars DESC LIMIT 60").all(),
       env.DB.prepare("SELECT COUNT(*) AS count FROM gh_repos WHERE triage_status='pending'").first<{ count: number }>(),
+      env.DB.prepare("SELECT SUM(CASE WHEN triage_status='pending' AND github_created_at >= '2020-01-01' THEN 1 ELSE 0 END) AS ready, SUM(CASE WHEN triage_status='pending' AND (github_created_at IS NULL OR github_created_at < '2020-01-01') THEN 1 ELSE 0 END) AS awaiting FROM gh_repos").first<{ ready: number | null; awaiting: number | null }>(),
     ]);
     return monitorJson({
       sources: GITHUB_LEADERBOARD_SOURCES.map(({ key, title, kind, description, aiTopic }) => ({ key, title, kind, description, aiTopic: Boolean(aiTopic) })),
@@ -420,6 +475,8 @@ export async function serveGithubMonitor(request: Request, url: URL, env: Github
       configured: { ai: Boolean(env.AI_API_KEY ?? env.OPENAI_API_KEY ?? env.DEEPSEEK_API_KEY), githubToken: Boolean(env.GITHUB_TOKEN?.trim()) },
       counts: Object.fromEntries(counts.results.map(row => [row.decision ?? 'pending', Number(row.count)])),
       pending: Number(pending?.count ?? 0),
+      triageReady: Number(readiness?.ready ?? 0),
+      awaitingMetadata: Number(readiness?.awaiting ?? 0),
       inserted: inserted.results,
       runs: runs.results.map(row => ({ id: row.id, trigger: row.trigger, startedAt: row.started_at, finishedAt: row.finished_at, status: row.status, stats: safeParseJson(row.stats_json, {}), error: row.error })),
     });

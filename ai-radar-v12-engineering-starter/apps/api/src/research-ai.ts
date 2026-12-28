@@ -180,6 +180,8 @@ export async function completeResearch(
     });
   } catch (error) {
     const name = (error as { name?: string })?.name;
+    // Keep provider diagnostics actionable without logging request bodies or credentials.
+    console.warn('AI provider request failed', JSON.stringify({ name, message: error instanceof Error ? error.message.slice(0, 240) : String(error).slice(0, 240), maxTokens: options.maxTokens, timeoutMs: options.timeoutMs ?? 60_000 }));
     return { ok: false, error: name === 'TimeoutError' || name === 'AbortError' ? 'ai_timeout' : 'ai_unavailable' };
   }
   if (!response.ok) return { ok: false, error: 'ai_upstream_error' };
