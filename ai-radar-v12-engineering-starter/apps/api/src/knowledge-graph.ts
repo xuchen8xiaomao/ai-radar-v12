@@ -40,7 +40,7 @@ export function attributeKey(value: string) {
   return normalizeSpace(value).toLowerCase();
 }
 
-async function attributeId(key: string) {
+export async function attributeId(key: string) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
   return 'attr-' + Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('').slice(0, 24);
 }
@@ -181,7 +181,7 @@ function englishNameHead(name: string) {
   return normalizeDisplayName(name).split(/[\u3400-\u9fff]/u)[0].trim().toLowerCase();
 }
 
-async function nameTaken(db: D1Database, name: string, exceptId?: string) {
+export async function nameTaken(db: D1Database, name: string, exceptId?: string) {
   // Exact-name conflicts plus alias conflicts: typing "Ontology" or "Ontology 本体" must not create a second
   // row alongside the canonical "Ontology本体". Compare the English head for this.
   const rows = await db.prepare('SELECT id, name FROM kg_entries').all<{ id: string; name: string }>();

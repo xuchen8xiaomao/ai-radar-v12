@@ -13,3 +13,9 @@ database_id = "1032729a-524e-42c7-aa42-4545903e67fe"
 [[previews.d1_databases]]
 binding = "DB"
 database_id = "1032729a-524e-42c7-aa42-4545903e67fe"
+
+# GitHub leaderboard monitor: every 24 hours at 00:00 UTC = 08:00 Asia/Shanghai.
+# Optional tuning vars: GITHUB_MONITOR_MAX_TRIAGE (default 24), GITHUB_MONITOR_BATCH_SIZE (default 6).
+# Optional secret GITHUB_TOKEN raises GitHub API limits; AI_API_KEY/AI_BASE_URL/AI_MODEL are the existing live AI config.
+[triggers]
+crons = ["0 0 * * *"]

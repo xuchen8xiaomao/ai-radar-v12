@@ -10,7 +10,8 @@
     "/api/v1/topic-documents",
     "/api/v1/topic-documents/*",
     "/api/v1/kg/*",
-    "/api/v1/research/*"
+    "/api/v1/research/*",
+    "/api/v1/github-monitor/*"
   ],
   "exclude": []
 }

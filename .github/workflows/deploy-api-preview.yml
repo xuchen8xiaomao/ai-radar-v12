@@ -82,6 +82,9 @@ jobs:
           status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' "$base/research/capabilities")
           test "$status" = "401"
           echo "research route reachable and protected (401 without admin session)"
+          monitor_status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' "$base/github-monitor/status")
+          test "$monitor_status" = "401"
+          echo "GitHub monitor route reachable and protected (401 without admin session)"
       - name: Verify admin login and AI configuration
         env:
           ADMIN_PASSWORD: ${{ secrets.KNOWLEDGE_PASSWORD }}
@@ -97,3 +100,5 @@ jobs:
           curl --fail --silent --show-error -b "$cookie" "$base/research/capabilities"
           echo
           curl --fail --silent --show-error -b "$cookie" "$base/kg/skills" | node -e 'const fs=require("fs");const j=JSON.parse(fs.readFileSync(0,"utf8"));const p=j.provider||{};if(p.mode!=="live"){console.error("AI provider is not live:",p.mode||"unknown");process.exit(1)}console.log("AI provider:",p.mode,p.model)'
+          # Exercises migration 0018 tables, the scheduled monitor config and the admin API.
+          curl --fail --silent --show-error -b "$cookie" "$base/github-monitor/status" | node -e 'const fs=require("fs");const j=JSON.parse(fs.readFileSync(0,"utf8"));if(!Array.isArray(j.sources)||j.sources.length!==10||j.configured?.ai!==true||j.schedule?.cron!=="0 0 * * *"){console.error("GitHub monitor configuration is incomplete");process.exit(1)}console.log("GitHub monitor:",j.sources.length,"sources; ai="+j.configured.ai,"githubToken="+j.configured.githubToken,"cron="+j.schedule.cron,"pending="+j.pending)'

@@ -1,6 +1,7 @@
 import { serveTopicDocuments } from "./topic-documents.ts";
 import { serveKnowledgeGraph } from "./knowledge-graph.ts";
 import { serveKnowledgeResearch } from "./knowledge-research.ts";
+import { runGithubMonitor, serveGithubMonitor } from "./github-monitor.ts";
 import { isSourceId, listSources, recordSourceChecks, sourceHistory } from "./source-health.ts";
 
 export interface Env {
@@ -19,6 +20,10 @@ export interface Env {
   AI_DEMO_MODE?: string;
   OPENAI_API_KEY?: string;
   DEEPSEEK_API_KEY?: string;
+  /** Optional GitHub token for higher REST limits (Search: 30/min, Core: 5000/h). Unauthenticated still works. */
+  GITHUB_TOKEN?: string;
+  GITHUB_MONITOR_MAX_TRIAGE?: string;
+  GITHUB_MONITOR_BATCH_SIZE?: string;
 }
 
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), {
@@ -72,6 +77,8 @@ export default {
         searchUrl: env.AI_SEARCH_URL?.trim() || undefined,
         searchApiKey: env.AI_SEARCH_API_KEY,
       });
+    if (url.pathname === '/api/v1/github-monitor' || url.pathname.startsWith('/api/v1/github-monitor/'))
+      return serveGithubMonitor(request, url, env, env.KNOWLEDGE_PASSWORD ?? env.TOPIC_DOCUMENTS_PASSWORD, tokenMatches);
     if (url.pathname === '/api/v1/research' || url.pathname.startsWith('/api/v1/research/'))
       return serveKnowledgeResearch(request, url, env.DB, env.KNOWLEDGE_PASSWORD ?? env.TOPIC_DOCUMENTS_PASSWORD, tokenMatches, {
         apiKey: env.AI_API_KEY ?? env.OPENAI_API_KEY ?? env.DEEPSEEK_API_KEY,
@@ -241,5 +248,9 @@ export default {
     if (request.method !== "GET" && request.method !== "HEAD")
       return json({ error: "write_methods_disabled_until_auth_implemented" }, 403);
     return json({ error: "not_found" }, 404);
+  },
+  /** Daily at 00:00 UTC (08:00 Asia/Shanghai): collect leaderboards, triage with AI, dedupe, append to Knowledge Graph. */
+  async scheduled(_controller, env, ctx) {
+    ctx.waitUntil(runGithubMonitor(env, { trigger: 'cron' }).catch(() => undefined));
   },
 } satisfies ExportedHandler<Env>;
