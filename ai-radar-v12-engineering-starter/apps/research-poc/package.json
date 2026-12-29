@@ -1,0 +1,18 @@
+{
+  "name": "ai-radar-research-poc",
+  "version": "0.1.0-poc",
+  "private": true,
+  "type": "module",
+  "description": "Isolated local Cloudflare Agents SDK Sessions experiment for AI Radar multi-turn research dialogue. Not wired to production APIs or D1.",
+  "scripts": {
+    "typecheck": "node ../api/node_modules/typescript/bin/tsc --noEmit",
+    "dev": "node ../api/node_modules/wrangler/wrangler-dist/cli.js dev --local --ip 127.0.0.1 --port 8788 --persist-to .wrangler/state --show-interactive-dev-session=false"
+  },
+  "dependencies": {
+    "agents": "0.38.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261129.1",
+    "typescript": "~5.9.0"
+  }
+}

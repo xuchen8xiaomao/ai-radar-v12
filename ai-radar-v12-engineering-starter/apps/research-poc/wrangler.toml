@@ -1,0 +1,20 @@
+# Isolated local-first POC. It has its own Worker, Durable Object namespace and persistence directory; it does
+# not bind the production/staging D1 database, replace apps/api, or expose any production route.
+name = "ai-radar-research-poc"
+main = "src/worker.ts"
+compatibility_date = "2026-05-03"
+compatibility_flags = ["nodejs_compat"]
+
+[[durable_objects.bindings]]
+name = "RESEARCH_THREADS"
+class_name = "ResearchThread"
+
+# SQLite-backed Durable Object: the same backend class Workers Free permits. Local wrangler emulates it on disk.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ResearchThread"]
+
+[vars]
+POC_COMPACT_AFTER_TOKENS = "1600"
+POC_KEEP_RECENT_TOKENS = "650"
+POC_MODEL_MAX_TOKENS = "2200"

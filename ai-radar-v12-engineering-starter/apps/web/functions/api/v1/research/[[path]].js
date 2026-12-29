@@ -7,7 +7,7 @@ const READ_METHODS = new Set(['GET', 'HEAD']);
 // The admin cookie never reaches the browser script; cross-origin mutations are rejected here.
 export async function onRequest({ request, env }) {
   const url = new URL(request.url);
-  if (!['GET', 'POST', 'DELETE'].includes(request.method)) return new Response(null, { status: 405 });
+  if (!['GET', 'POST', 'PUT', 'DELETE'].includes(request.method)) return new Response(null, { status: 405 });
   if (!READ_METHODS.has(request.method) && request.headers.get('origin') !== url.origin)
     return json({ error: 'forbidden' }, 403);
   const headers = new Headers({ accept: 'application/json' });

@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
+import type { ClipboardEvent as ReactClipboardEvent, FormEvent, KeyboardEvent, ReactNode } from 'react';
 import {
-  KIND_META, ResearchApiError, researchApi, researchDate, researchErrorText,
+  KIND_META, ResearchApiError, isAttachmentSource, removeResearchAttachment, researchApi, researchDate, researchErrorText, sourceKindLabel, uploadResearchAttachment,
 } from './research';
 import type {
-  ResearchKind, ResearchMessage, ResearchSession, ResearchSessionSummary, ResearchSource, StoredReport, WebSearchInfo,
+  ResearchKind, ResearchMessage, ResearchReportData, ResearchSession, ResearchSessionSummary, ResearchSource, StoredReport, WebSearchInfo,
 } from './research';
 import { ReportPaper } from './research-report';
+import { ResearchReportEditor } from './research-report-editor';
 
 type NewMode = 'topic' | 'url' | 'article';
 
@@ -56,6 +57,29 @@ function RichText({ text }: { text: string }) {
   }
   flush();
   return <div className="kd-rich">{blocks}</div>;
+}
+
+/** Attachments and screenshots sent with one user turn belong inside that dialogue bubble. */
+function MessageAttachments({ items }: { items: ResearchSource[] }) {
+  if (!items.length) return null;
+  const images = items.filter(item => item.kind === 'image' && item.url);
+  const files = items.filter(item => item.kind !== 'image' && item.url);
+  const readableSize = (size?: number) => !size ? '' : size >= 1024 * 1024 ? `${(size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(size / 1024))} KB`;
+  return <div className="kd-msg-attachments" aria-label={`随消息发送的 ${items.length} 个附件或图片`}>
+    {images.length > 0 && <div className="kd-msg-image-grid">{images.map(item => {
+      const name = item.displayName || item.title;
+      return <a className="kd-msg-image" href={item.url!} target="_blank" rel="noopener noreferrer" key={item.id} title={`${name}${item.fileName && item.fileName !== name ? ` · 原文件 ${item.fileName}` : ''} · 点击查看原图`}>
+        <img src={item.url!} alt={name} loading="lazy"/><span>{name}</span>
+      </a>;
+    })}</div>}
+    {files.length > 0 && <div className="kd-msg-file-list">{files.map(item => {
+      const name = item.displayName || item.title;
+      return <a className="kd-msg-file" href={item.url!} target="_blank" rel="noopener noreferrer" key={item.id} title={`${name}${readableSize(item.size) ? ` · ${readableSize(item.size)}` : ''} · 点击打开`}>
+        <span className="kd-msg-file-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="15" height="15" fill="none"><path d="m12.8 5.4-5.9 5.9a2.35 2.35 0 0 0 3.32 3.32l6.08-6.08a3.6 3.6 0 0 0-5.09-5.09l-6.1 6.1a4.85 4.85 0 0 0 6.86 6.86l4.9-4.9" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round"/></svg></span>
+        <span className="kd-msg-file-copy"><strong>{name}</strong><small>附件{readableSize(item.size) ? ` · ${readableSize(item.size)}` : ''}</small></span>
+      </a>;
+    })}</div>}
+  </div>;
 }
 
 function SetupSpark() {
@@ -121,7 +145,7 @@ function NewResearch({ kind, onCreated, onCancel, onUnauthorized }: {
       <ol className="kd-new-steps">
         <li><span>01</span><div><strong>{kind === 'product' ? '带入真实产品资料' : '带入可靠技术资料'}</strong><small>输入名称、公开网址，或直接粘贴文章</small></div></li>
         <li><span>02</span><div><strong>和 AI 把问题聊透</strong><small>追问、质疑、对照资料，逐步收敛判断</small></div></li>
-        <li><span>03</span><div><strong>沉淀进知识池</strong><small>{kind === 'product' ? '形成结构化产品研究报告' : '形成结构化技术学习成果'}</small></div></li>
+        <li><span>03</span><div><strong>沉淀进知识池</strong><small>{kind === 'product' ? '形成结构化产品研究报告' : '形成结构化技术研究报告'}</small></div></li>
       </ol>
       <p className="kd-new-trust"><span aria-hidden="true">◇</span> AI 可能出错。报告会区分事实、推断与待验证项，重要结论请回到一手来源。</p>
     </div>
@@ -252,31 +276,46 @@ export function ResearchStudio({ kind, onReportArchived, onOpenPool, onUnauthori
   const [setupOpen, setSetupOpen] = useState(false);
   const [sourceOpen, setSourceOpen] = useState(false);
   const [viewingReport, setViewingReport] = useState<StoredReport | null>(null);
+  const [editingReport, setEditingReport] = useState(false);
+  const [reportDraft, setReportDraft] = useState<ResearchReportData | null>(null);
+  const [savingReport, setSavingReport] = useState(false);
+  const [reportSaveError, setReportSaveError] = useState('');
   const [openingReport, setOpeningReport] = useState(false);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [chatError, setChatError] = useState('');
   const [warnings, setWarnings] = useState<{ url: string; error: string }[]>([]);
   const [searchConfigured, setSearchConfigured] = useState<boolean | null>(null);
+  // Uploads need D1 migrations 0019/0020. The Worker advertises this capability only when those tables are ready,
+  // so the UI can ship ahead of a schema rollout without offering a button that cannot work.
+  const [attachmentsEnabled, setAttachmentsEnabled] = useState(false);
   const [lastWebSearch, setLastWebSearch] = useState<WebSearchInfo | null>(null);
   const [reportWebSearch, setReportWebSearch] = useState<WebSearchInfo | null>(null);
   const [reportBusy, setReportBusy] = useState(false);
   const [reportError, setReportError] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState({ current: 0, total: 0 });
+  const [removingAttachment, setRemovingAttachment] = useState<string | null>(null);
+  const [attachmentError, setAttachmentError] = useState('');
   const [archiving, setArchiving] = useState(false);
   const [archiveError, setArchiveError] = useState('');
   const [toast, setToast] = useState('');
   const chatScroll = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
+  const attachmentInput = useRef<HTMLInputElement>(null);
   const resumeRef = useRef(resumeSessionId ?? null);
 
   useEffect(() => {
     let cancelled = false;
-    researchApi<{ webSearch: { configured: boolean } }>('/capabilities').then(payload => {
-      if (!cancelled) setSearchConfigured(Boolean(payload.webSearch?.configured));
+    researchApi<{ webSearch: { configured: boolean }; attachments?: { enabled?: boolean } }>('/capabilities').then(payload => {
+      if (cancelled) return;
+      setSearchConfigured(Boolean(payload.webSearch?.configured));
+      setAttachmentsEnabled(Boolean(payload.attachments?.enabled));
     }).catch(caught => {
       if (cancelled) return;
       if (caught instanceof ResearchApiError && caught.status === 401) { unauthorizedRef.current(); return; }
       setSearchConfigured(null);
+      setAttachmentsEnabled(false);
     });
     return () => { cancelled = true; };
   }, []);
@@ -310,7 +349,7 @@ export function ResearchStudio({ kind, onReportArchived, onOpenPool, onUnauthori
     setDetailPhase('loading');
     researchApi<{ item: ResearchSession }>(`/sessions/${activeId}`).then(payload => {
       if (cancelled) return;
-      setActive(payload.item);
+      setActive({ ...payload.item, pendingAttachments: payload.item.pendingAttachments ?? [] });
       setDetailPhase('ready');
     }).catch(caught => {
       if (cancelled) return;
@@ -338,13 +377,14 @@ export function ResearchStudio({ kind, onReportArchived, onOpenPool, onUnauthori
 
   function chooseSession(id: string) {
     setSetupOpen(false); setReportError(''); setArchiveError(''); setChatError(''); setWarnings([]); setViewingReport(null);
+    setAttachmentError(''); setEditingReport(false); setReportDraft(null); setReportSaveError('');
     setLastWebSearch(null); setReportWebSearch(null);
     if (id === activeId) { setDetailAttempt(value => value + 1); return; }
     setDraft(''); setActive(null); setActiveId(id);
   }
 
   function beginNew() {
-    setSetupOpen(true); setViewingReport(null); setReportError(''); setArchiveError(''); setChatError(''); setWarnings([]);
+    setSetupOpen(true); setViewingReport(null); setEditingReport(false); setReportDraft(null); setReportSaveError(''); setReportError(''); setArchiveError(''); setChatError(''); setWarnings([]); setAttachmentError('');
     setLastWebSearch(null); setReportWebSearch(null);
   }
 
@@ -355,8 +395,8 @@ export function ResearchStudio({ kind, onReportArchived, onOpenPool, onUnauthori
       archivedCount: session.reports.filter(report => report.status === 'archived').length, lastMessage: null,
     };
     setSessions(current => [summary, ...current.filter(item => item.id !== session.id)]);
-    setActive(session); setActiveId(session.id); setSetupOpen(false); setViewingReport(null);
-    setReportError(''); setArchiveError(''); setChatError(''); setWarnings([]); setDraft('');
+    setActive({ ...session, pendingAttachments: session.pendingAttachments ?? [] }); setActiveId(session.id); setSetupOpen(false); setViewingReport(null);
+    setReportError(''); setArchiveError(''); setChatError(''); setWarnings([]); setDraft(''); setAttachmentError(''); setEditingReport(false); setReportDraft(null); setReportSaveError('');
     setLastWebSearch(null); setReportWebSearch(null);
     setDetailPhase('ready');
     window.setTimeout(() => composer.current?.focus(), 60);
@@ -372,21 +412,100 @@ export function ResearchStudio({ kind, onReportArchived, onOpenPool, onUnauthori
     window.setTimeout(() => composer.current?.focus(), 80);
   }
 
+  async function uploadFiles(files: File[], pasted = false) {
+    if (!attachmentsEnabled) return;
+    if (!active || !files.length || uploading) return;
+    if (sending || reportBusy) { setAttachmentError('请等待当前 AI 回复或报告生成结束后，再上传附件或截图。'); return; }
+    const sessionId = active.id;
+    const added: ResearchSource[] = [];
+    const failures: string[] = [];
+    let duplicates = 0;
+    setUploading(true); setAttachmentError(''); setUploadProgress({ current: 0, total: files.length });
+    try {
+      for (const [index, file] of files.entries()) {
+        setUploadProgress({ current: index + 1, total: files.length });
+        let filename = file.name || '未命名附件';
+        if (pasted) {
+          const extension = file.type === 'image/jpeg' ? 'jpg' : file.type === 'image/webp' ? 'webp' : file.type === 'image/gif' ? 'gif' : 'png';
+          const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15).replace('T', '-');
+          filename = `截图-${stamp}-${index + 1}.${extension}`;
+        }
+        try {
+          const payload = await uploadResearchAttachment(sessionId, file, filename);
+          if (payload.duplicate) duplicates += 1;
+          else added.push(payload.item);
+        } catch (caught) {
+          if (caught instanceof ResearchApiError && caught.status === 401) { unauthorizedRef.current(); return; }
+          failures.push(`${filename}：${researchErrorText(caught, '上传失败，请稍后重试。')}`);
+        }
+      }
+      if (added.length) {
+        // Staging only: pending files stay inside the composer until Send commits them as conversation history.
+        setActive(current => current && current.id === sessionId ? { ...current, pendingAttachments: [...current.pendingAttachments, ...added] } : current);
+        const imageCount = added.filter(item => item.kind === 'image').length;
+        const attachmentCount = added.length - imageCount;
+        const parts = [imageCount ? `${imageCount} 张图片` : '', attachmentCount ? `${attachmentCount} 个附件` : ''].filter(Boolean);
+        setToast(`已添加到发送栏：${parts.join('、')}${duplicates ? `，另有 ${duplicates} 个已存在` : ''}。点击发送后才会交给 AI`);
+        window.setTimeout(() => composer.current?.focus(), 80);
+      } else if (duplicates && !failures.length) {
+        setToast('这些附件或图片已经在发送栏里了');
+      }
+      if (failures.length) setAttachmentError(failures.join(' '));
+    } finally {
+      setUploading(false);
+      setUploadProgress({ current: 0, total: 0 });
+      if (attachmentInput.current) attachmentInput.current.value = '';
+    }
+  }
+
+  async function removePendingAttachment(attachmentId: string) {
+    if (!active || sending || reportBusy || uploading || removingAttachment) return;
+    const sessionId = active.id; const target = active.pendingAttachments.find(item => item.id === attachmentId);
+    setRemovingAttachment(attachmentId); setAttachmentError('');
+    try {
+      await removeResearchAttachment(sessionId, attachmentId);
+      setActive(current => current && current.id === sessionId ? { ...current, pendingAttachments: current.pendingAttachments.filter(item => item.id !== attachmentId) } : current);
+      setToast(`已从发送栏移除「${target?.title ?? '附件'}」`);
+    } catch (caught) {
+      if (caught instanceof ResearchApiError && caught.status === 401) { unauthorizedRef.current(); return; }
+      setAttachmentError(researchErrorText(caught, '暂时无法移除这个附件，请稍后重试。'));
+    } finally { setRemovingAttachment(null); }
+  }
+
+  function handleComposerPaste(event: ReactClipboardEvent<HTMLTextAreaElement>) {
+    // Without the attachment schema (migrations 0019/0020), keep ordinary text paste untouched and do not intercept images.
+    if (!attachmentsEnabled || sending || reportBusy) return;
+    // Screenshot tools usually place an image File (not text) on the clipboard. Keep normal text paste untouched.
+    const files = Array.from(event.clipboardData?.files ?? []).filter(file => file.type.startsWith('image/'));
+    if (!files.length) return;
+    event.preventDefault();
+    void uploadFiles(files, true);
+  }
+
   async function sendMessage(override?: string) {
     if (!active || sending || reportBusy) return;
     const content = (override ?? draft).trim();
     if (!content) return;
     const sessionId = active.id;
-    setSending(true); setChatError(''); setReportError(''); setWarnings([]); setLastWebSearch(null);
+    const pendingSnapshot = attachmentsEnabled ? (active.pendingAttachments ?? []) : [];
+    const attachmentIds = pendingSnapshot.map(item => item.id);
+    const optimisticId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const optimistic: ResearchMessage = { id: optimisticId, role: 'user', content, createdAt: new Date().toISOString(), attachments: pendingSnapshot };
+    setSending(true); setChatError(''); setReportError(''); setWarnings([]); setLastWebSearch(null); setAttachmentError('');
     if (override === undefined) setDraft('');
+    // Optimistic user turn: the sent text and its pictures/attachments appear in the dialogue IMMEDIATELY, while the
+    // assistant thinking row renders below them. On success the server messages replace this local placeholder.
+    setActive(current => current && current.id === sessionId ? { ...current, messages: [...current.messages, optimistic], pendingAttachments: [], updatedAt: optimistic.createdAt } : current);
+    window.setTimeout(() => { const node = chatScroll.current; if (node) node.scrollTop = node.scrollHeight; }, 30);
     try {
       const payload = await researchApi<{ messages: ResearchMessage[]; sources: ResearchSource[]; warnings: { url: string; error: string }[]; webSearch?: WebSearchInfo }>(`/sessions/${sessionId}/messages`, {
-        method: 'POST', body: JSON.stringify({ content }),
+        method: 'POST', body: JSON.stringify({ content, ...(attachmentIds.length ? { attachmentIds } : {}) }),
       });
       setActive(current => {
         if (!current || current.id !== sessionId) return current;
         const reply = payload.messages[1];
-        return { ...current, messages: [...current.messages, ...payload.messages], sources: payload.sources, updatedAt: reply?.createdAt ?? current.updatedAt };
+        // Only now do staged files become top-shelf history (images arrive with semantic displayName).
+        return { ...current, messages: [...current.messages.filter(message => message.id !== optimisticId), ...payload.messages], sources: payload.sources, pendingAttachments: [], updatedAt: reply?.createdAt ?? current.updatedAt };
       });
       patchSummary(sessionId, {
         messageCount: active.messages.length + payload.messages.length,
@@ -397,18 +516,25 @@ export function ResearchStudio({ kind, onReportArchived, onOpenPool, onUnauthori
       setWarnings(payload.warnings ?? []);
       setLastWebSearch(payload.webSearch ?? null);
     } catch (caught) {
-      if (caught instanceof ResearchApiError && caught.status === 401) { unauthorizedRef.current(); return; }
+      // A failed turn never strands the user's files: remove the optimistic bubble and restore the draft text +
+      // pending composer attachments exactly as they were so the user can retry or edit.
+      setActive(current => {
+        if (!current || current.id !== sessionId) return current;
+        const restored = new Map([...pendingSnapshot, ...current.pendingAttachments].map(item => [item.id, item]));
+        return { ...current, messages: current.messages.filter(message => message.id !== optimisticId), pendingAttachments: [...restored.values()] };
+      });
       if (override === undefined) setDraft(content);
+      if (caught instanceof ResearchApiError && caught.status === 401) { unauthorizedRef.current(); return; }
       setChatError(researchErrorText(caught));
     } finally { setSending(false); }
   }
 
   async function openLatestReport() {
     if (!active || !active.reports.length || openingReport) return;
-    setOpeningReport(true); setReportError(''); setArchiveError(''); setReportWebSearch(null);
+    setOpeningReport(true); setReportError(''); setArchiveError(''); setReportWebSearch(null); setReportSaveError('');
     try {
       const payload = await researchApi<{ item: StoredReport }>(`/reports/${active.reports[0].id}`);
-      setViewingReport(payload.item);
+      setViewingReport(payload.item); setEditingReport(false); setReportDraft(null);
     } catch (caught) {
       if (caught instanceof ResearchApiError && caught.status === 401) { unauthorizedRef.current(); return; }
       setReportError(researchErrorText(caught, '暂时无法打开这份报告。'));
@@ -434,7 +560,7 @@ export function ResearchStudio({ kind, onReportArchived, onOpenPool, onUnauthori
         sourceCount: report.sources.length,
         updatedAt,
       });
-      setViewingReport(report);
+      setViewingReport(report); setEditingReport(false); setReportDraft(null); setReportSaveError('');
       setReportWebSearch(searchInfo);
       setLastWebSearch(searchInfo);
       setToast(searchInfo?.status === 'ok' && (searchInfo.addedCount ?? 0) > 0
@@ -444,6 +570,38 @@ export function ResearchStudio({ kind, onReportArchived, onOpenPool, onUnauthori
       if (caught instanceof ResearchApiError && caught.status === 401) { unauthorizedRef.current(); return; }
       setReportError(researchErrorText(caught));
     } finally { setReportBusy(false); }
+  }
+
+  function startEditingReport() {
+    if (!viewingReport || viewingReport.status !== 'draft') return;
+    const copy = JSON.parse(JSON.stringify(viewingReport.data)) as ResearchReportData;
+    if (!Array.isArray(copy.figures)) copy.figures = [];
+    setReportDraft(copy); setEditingReport(true); setReportSaveError(''); setReportError(''); setArchiveError('');
+  }
+
+  function cancelEditingReport() {
+    if (savingReport) return;
+    setEditingReport(false); setReportDraft(null); setReportSaveError('');
+  }
+
+  async function saveReportEdits() {
+    if (!active || !viewingReport || viewingReport.status !== 'draft' || !reportDraft || savingReport) return;
+    const reportId = viewingReport.id; const sessionId = active.id;
+    setSavingReport(true); setReportSaveError('');
+    try {
+      const payload = await researchApi<{ item: StoredReport }>(`/reports/${reportId}`, { method: 'PUT', body: JSON.stringify({ data: reportDraft }) });
+      const updated = payload.item;
+      setViewingReport(updated); setEditingReport(false); setReportDraft(null);
+      setActive(current => {
+        if (!current || current.id !== sessionId) return current;
+        return { ...current, reports: current.reports.map(report => report.id === updated.id ? { ...report, title: updated.title } : report), updatedAt: updated.updatedAt };
+      });
+      patchSummary(sessionId, { updatedAt: updated.updatedAt });
+      setToast('报告修改已保存，仍是草稿；确认后再归档至知识沉淀池');
+    } catch (caught) {
+      if (caught instanceof ResearchApiError && caught.status === 401) { unauthorizedRef.current(); return; }
+      setReportSaveError(researchErrorText(caught, '保存报告修改失败，请稍后重试。'));
+    } finally { setSavingReport(false); }
   }
 
   async function archiveReport() {
@@ -483,6 +641,10 @@ export function ResearchStudio({ kind, onReportArchived, onOpenPool, onUnauthori
   const readyForReport = Boolean(active && (active.messages.some(message => message.role === 'user') || active.sources.length > 0));
   const archivedReportCount = active?.reports.filter(report => report.status === 'archived').length ?? 0;
   const hasDraft = active?.reports.some(report => report.status === 'draft') ?? false;
+  // S-numbers stay canonical from active.sources; attachments occupy their own shelf below research materials.
+  const indexedSources = (active?.sources ?? []).map((source, index) => ({ source, index }));
+  const materialSources = indexedSources.filter(entry => !isAttachmentSource(entry.source));
+  const attachmentSources = indexedSources.filter(entry => isAttachmentSource(entry.source));
   const showSetup = setupOpen || (phase === 'ready' && sessions.length === 0 && !activeId);
   const showHistory = phase === 'ready' && sessions.length > 0;
   const webStatus = sending
@@ -536,23 +698,41 @@ export function ResearchStudio({ kind, onReportArchived, onOpenPool, onUnauthori
               {viewingReport.status === 'archived'
                 ? <span className="kd-saved-badge"><i aria-hidden="true">✓</i> 已归档至知识沉淀池</span>
                 : <span className="kd-draft-badge"><i aria-hidden="true"/> 报告草稿 · 尚未归档</span>}
-              <div>
-                <button type="button" className="kd-btn kd-btn-quiet" onClick={() => { setViewingReport(null); setArchiveError(''); window.setTimeout(() => composer.current?.focus(), 60); }}>← 返回对话</button>
+              {editingReport ? <div>
+                <button type="button" className="kd-btn kd-btn-quiet" onClick={cancelEditingReport} disabled={savingReport}>取消编辑</button>
+                <button type="button" className="kd-btn kd-btn-accent kd-save-report-button" onClick={() => void saveReportEdits()} disabled={savingReport || !reportDraft} aria-busy={savingReport || undefined}><span aria-hidden="true">✓</span>{savingReport ? '正在保存…' : '保存修改'}</button>
+              </div> : <div>
+                <button type="button" className="kd-btn kd-btn-quiet" onClick={() => { setViewingReport(null); setEditingReport(false); setReportDraft(null); setArchiveError(''); setReportSaveError(''); window.setTimeout(() => composer.current?.focus(), 60); }}>← 返回对话</button>
+                {viewingReport.status === 'draft' && <button type="button" className="kd-btn kd-btn-quiet kd-edit-report-button" onClick={startEditingReport}><span aria-hidden="true">✎</span> 编辑报告</button>}
                 {viewingReport.status === 'draft'
                   ? <button type="button" className="kd-btn kd-btn-accent kd-archive-button" onClick={() => void archiveReport()} disabled={archiving}><span aria-hidden="true">▣</span> {archiving ? '正在归档…' : '归档至知识沉淀池'}</button>
                   : <button type="button" className="kd-btn kd-btn-accent" onClick={() => onOpenPool(viewingReport.id)}>打开知识沉淀池 →</button>}
-              </div>
+              </div>}
             </div>
-            {reportWebSearch && reportWebSearch.status !== 'skipped' && <div className={`kd-report-webnote ${reportWebSearch.status === 'ok' ? 'is-ok' : reportWebSearch.status === 'unavailable' ? 'is-warning' : 'is-neutral'}`} role="status"><span aria-hidden="true">◎</span><p><strong>{webSearchSummary(reportWebSearch)}</strong>　{reportWebSearch.status === 'ok' ? '实时检索结果已纳入本次报告的来源与引用。' : reportWebSearch.status === 'unavailable' ? '本次报告基于已有对话与资料生成，时效性结论请回看原始来源。' : '未启用实时检索，本次报告基于已有对话与资料生成。'}</p></div>}
+            {!editingReport && reportWebSearch && reportWebSearch.status !== 'skipped' && <div className={`kd-report-webnote ${reportWebSearch.status === 'ok' ? 'is-ok' : reportWebSearch.status === 'unavailable' ? 'is-warning' : 'is-neutral'}`} role="status"><span aria-hidden="true">◎</span><p><strong>{webSearchSummary(reportWebSearch)}</strong>　{reportWebSearch.status === 'ok' ? '实时检索结果已纳入本次报告的来源与引用。' : reportWebSearch.status === 'unavailable' ? '本次报告基于已有对话与资料生成，时效性结论请回看原始来源。' : '未启用实时检索，本次报告基于已有对话与资料生成。'}</p></div>}
             {archiveError && <div className="kd-inline-error kd-archive-error" role="alert"><span aria-hidden="true">!</span><p>{archiveError}</p></div>}
-            <ReportPaper report={viewingReport}/>
+            {reportSaveError && <div className="kd-inline-error kd-archive-error" role="alert"><span aria-hidden="true">!</span><p>{reportSaveError}</p></div>}
+            {editingReport && reportDraft
+              ? <div className={`kd-report-edit-wrap${savingReport ? ' is-saving' : ''}`} aria-busy={savingReport || undefined}><ResearchReportEditor kind={viewingReport.kind} value={reportDraft} sources={viewingReport.sources} onChange={setReportDraft}/></div>
+              : <ReportPaper report={viewingReport}/>}
           </div> : <>
-            {active.sources.length > 0 && <div className="kd-evidence" aria-label="本次研究资料">
-              <span className="kd-evidence-label">研究资料 <b>{active.sources.length}</b></span>
-              <div className="kd-source-shelf">{active.sources.map((source, index) => <div className="kd-source-chip" key={source.id} title={`${source.publishedDate ? `发布于 ${source.publishedDate} · ` : ''}${source.excerpt}`}>
-                <span className="kd-source-index">S{index + 1}</span><span className={`kd-source-kind kind-${source.kind}`}>{source.kind === 'url' ? '网页' : source.kind === 'article' ? '文章' : '检索'}</span>
+            {materialSources.length > 0 && <div className="kd-evidence" aria-label="本次研究资料">
+              <span className="kd-evidence-label">研究资料 <b>{materialSources.length}</b></span>
+              <div className="kd-source-shelf">{materialSources.map(({ source, index }) => <div className="kd-source-chip" key={source.id} title={`${source.publishedDate ? `发布于 ${source.publishedDate} · ` : ''}${source.excerpt}`}>
+                <span className="kd-source-index">S{index + 1}</span><span className={`kd-source-kind kind-${source.kind}`}>{sourceKindLabel(source.kind)}</span>
                 {source.url ? <a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}<i aria-hidden="true">↗</i></a> : <span className="kd-source-name">{source.title}</span>}
               </div>)}</div>
+            </div>}
+            {attachmentSources.length > 0 && <div className="kd-evidence kd-attachment-evidence" aria-label="已发送的附件与图片">
+              <span className="kd-evidence-label">附件与图片 <b>{attachmentSources.length}</b></span>
+              <div className="kd-source-shelf kd-attachment-shelf">{attachmentSources.map(({ source, index }) => {
+                const size = source.size ? (source.size >= 1024 * 1024 ? `${(source.size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(source.size / 1024))} KB`) : '';
+                const displayName = source.displayName || source.title;
+                return <div className={`kd-source-chip kd-attachment-chip is-${source.kind}`} key={source.id} title={`${source.kind === 'image' ? `图片：${displayName}${source.fileName && source.fileName !== displayName ? ` · 原文件 ${source.fileName}` : ''} · 点击查看` : `附件：${displayName} · 点击打开`}${size ? ` · ${size}` : ''}${source.excerpt ? ` · ${source.excerpt}` : ''}`}>
+                  <span className="kd-source-index">S{index + 1}</span><span className={`kd-source-kind kind-${source.kind}`}>{sourceKindLabel(source.kind)}</span>
+                  {source.url ? <a href={source.url} target="_blank" rel="noopener noreferrer">{displayName}<i aria-hidden="true">↗</i></a> : <span className="kd-source-name">{displayName}</span>}
+                </div>;
+              })}</div>
             </div>}
             {warnings.length > 0 && <div className="kd-warning" role="status"><span aria-hidden="true">!</span><div><strong>有链接未能读取为资料</strong><p>{warnings.map((warning, index) => <span key={index}>{warning.url}：{researchErrorText(warning.error)}</span>)}</p></div><button type="button" aria-label="关闭提醒" onClick={() => setWarnings([])}>✕</button></div>}
             <div className="kd-chat-scroll" ref={chatScroll} aria-live="polite">
@@ -566,15 +746,35 @@ export function ResearchStudio({ kind, onReportArchived, onOpenPool, onUnauthori
               </div>}
               {active.messages.map(message => <div className={`kd-msg is-${message.role}`} key={message.id}>
                 <div className="kd-msg-avatar" aria-hidden="true">{message.role === 'assistant' ? '✦' : '我'}</div>
-                <div className="kd-msg-body"><header><strong>{message.role === 'assistant' ? 'AI 研究助手' : '你'}</strong><time dateTime={message.createdAt}>{researchDate(message.createdAt, true)}</time></header><div className="kd-msg-content">{message.role === 'assistant' ? <RichText text={message.content}/> : <p>{message.content}</p>}</div></div>
+                <div className="kd-msg-body"><header><strong>{message.role === 'assistant' ? 'AI 研究助手' : '你'}</strong><time dateTime={message.createdAt}>{researchDate(message.createdAt, true)}</time></header><div className="kd-msg-content">{message.role === 'assistant' ? <RichText text={message.content}/> : <p>{message.content}</p>}</div>{message.role === 'user' && message.attachments && message.attachments.length > 0 && <MessageAttachments items={message.attachments}/>}</div>
               </div>)}
               {sending && <div className="kd-msg is-assistant is-thinking" role="status"><div className="kd-msg-avatar" aria-hidden="true">✦</div><div className="kd-msg-body"><header><strong>AI 研究助手</strong><span>正在思考</span></header><div className="kd-thinking"><i/><i/><i/></div></div></div>}
             </div>
             {chatError && <div className="kd-inline-error kd-chat-error" role="alert"><span aria-hidden="true">!</span><p>{chatError}</p></div>}
-            <form className="kd-composer" onSubmit={event => { event.preventDefault(); void sendMessage(); }}>
-              <textarea ref={composer} value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={handleComposerKeyDown} rows={2} maxLength={8000} disabled={sending || reportBusy} placeholder={kind === 'product' ? '继续追问，或直接粘贴产品/文章链接…' : '继续追问，或直接粘贴相关文章链接…'} aria-label="给 AI 发消息"/>
-              <div className="kd-composer-foot"><span><kbd>Enter</kbd> 发送 · <kbd>Shift</kbd> + <kbd>Enter</kbd> 换行{draft.length > 7000 && <em> · {draft.length}/8000</em>}</span><button type="submit" className="kd-send-button" disabled={!draft.trim() || sending || reportBusy} aria-label="发送消息">{sending ? '思考中…' : <>发送 <i aria-hidden="true">↑</i></>}</button></div>
+            <form className="kd-composer" onSubmit={event => { event.preventDefault(); void sendMessage(); }} aria-busy={uploading || sending || undefined}>
+              <textarea ref={composer} value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={handleComposerKeyDown} onPaste={handleComposerPaste} rows={2} maxLength={8000} disabled={sending || reportBusy} placeholder={kind === 'product' ? '继续追问，或直接粘贴产品/文章链接…' : '继续追问，或直接粘贴相关文章链接…'} aria-label="给 AI 发消息"/>
+              {attachmentsEnabled && (active.pendingAttachments?.length ?? 0) > 0 && <div className="kd-composer-pending" aria-label={`待发送的附件与图片，共 ${active.pendingAttachments.length} 个`}>
+                <span className="kd-pending-caption">待发送 <b>{active.pendingAttachments.length}</b></span>
+                <div className="kd-pending-shelf">{active.pendingAttachments.map(item => <span className={`kd-pending-chip is-${item.kind}`} key={item.id} title={item.kind === 'image' ? `发送后由 AI 根据图片语义命名：${item.title}` : `发送后显示为：对应编号 + ${item.title}`}>
+                  <span className={`kd-pending-kind kind-${item.kind}`}>{item.kind === 'image' ? '图片' : '附件'}</span><span className="kd-pending-name">{item.title}</span>
+                  <button type="button" onClick={() => void removePendingAttachment(item.id)} disabled={uploading || sending || reportBusy || removingAttachment !== null} aria-label={`移除 ${item.title}`}>{removingAttachment === item.id ? '…' : '×'}</button>
+                </span>)}</div>
+              </div>}
+              <div className="kd-composer-foot">
+                <div className="kd-composer-tools">
+                  {attachmentsEnabled && <>
+                    <input ref={attachmentInput} className="kd-attachment-input" type="file" multiple tabIndex={-1} aria-hidden="true" onChange={event => { const files = Array.from(event.currentTarget.files ?? []); void uploadFiles(files); }}/>
+                    <button type="button" className="kd-attach-button" onClick={() => { setAttachmentError(''); attachmentInput.current?.click(); }} disabled={uploading || sending || reportBusy || removingAttachment !== null} aria-busy={uploading || undefined} title="支持图片（PNG/JPG/WebP/GIF）与附件，单个不超过 8 MB；也可在输入框粘贴图片">
+                      <svg viewBox="0 0 20 20" width="14" height="14" fill="none" aria-hidden="true"><path d="m12.8 5.4-5.9 5.9a2.35 2.35 0 0 0 3.32 3.32l6.08-6.08a3.6 3.6 0 0 0-5.09-5.09l-6.1 6.1a4.85 4.85 0 0 0 6.86 6.86l4.9-4.9" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                      <span>{uploading ? `正在上传 ${uploadProgress.current}/${uploadProgress.total}…` : '上传附件和图片'}</span>
+                    </button>
+                  </>}
+                  <span className="kd-composer-hint"><kbd>Enter</kbd> 发送 · <kbd>Shift</kbd> + <kbd>Enter</kbd> 换行{draft.length > 7000 && <em> · {draft.length}/8000</em>}</span>
+                </div>
+                <button type="submit" className="kd-send-button" disabled={!draft.trim() || sending || reportBusy || uploading || removingAttachment !== null} aria-label="发送消息">{sending ? '思考中…' : <>发送 <i aria-hidden="true">↑</i></>}</button>
+              </div>
             </form>
+            {attachmentError && <div className="kd-inline-error kd-attach-error" role="alert"><span aria-hidden="true">!</span><p>{attachmentError}</p></div>}
             <div className="kd-generate-dock">
               {reportError && <div className="kd-inline-error" role="alert"><span aria-hidden="true">!</span><p>{reportError}</p></div>}
               {reportBusy

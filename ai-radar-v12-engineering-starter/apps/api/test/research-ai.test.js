@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   PRODUCT_REPORT_SCHEMA, TECHNOLOGY_OUTCOME_SCHEMA, buildResearchChatMessages, buildResearchReportMessages,
-  generateResearchReply, generateResearchReport, parseGeneratedResearchReport, validateReportShape,
+  generateResearchReply, generateResearchReport, nameResearchImages, parseGeneratedResearchReport, validateReportShape,
 } from '../src/research-ai.ts';
 
 const product = {
@@ -21,6 +21,7 @@ const product = {
   openQuestions: ['AI 生成界面会扩大还是削弱专业设计工具的席位需求？'],
   tags: ['设计协作', 'SaaS', '产品研究'],
   sourceIds: ['S1', 'S2', 'S9', 'S1'],
+  figures: [],
 };
 
 const technology = {
@@ -39,6 +40,7 @@ const technology = {
   nextQuestions: ['切块大小和重叠比例如何影响召回与答案质量？'],
   tags: ['RAG', '检索增强生成', 'LLM'],
   sourceIds: ['S2'],
+  figures: [],
 };
 
 const sources = [{ id: 'uuid-source-a', kind: 'url', title: '官方文档', url: 'https://docs.example/guide', excerpt: '检索增强生成先检索后生成。', content: '外部资料正文：检索增强生成先检索后生成。' }, { id: 'uuid-source-b', kind: 'article', title: '整理笔记', url: null, excerpt: '架构要点。', content: '用户提供的文章正文。' }];
@@ -52,6 +54,52 @@ test('product and technology report schemas enforce the full structured contract
   assert.match(validateReportShape({ ...product, unexpected: true }, PRODUCT_REPORT_SCHEMA), /unexpected: unexpected/);
   assert.match(validateReportShape({ ...technology, takeaways: ['1', '2'] }, TECHNOLOGY_OUTCOME_SCHEMA), /takeaways: too few items/);
   assert.match(validateReportShape({ ...technology, problem: 42 }, TECHNOLOGY_OUTCOME_SCHEMA), /problem: expected string/);
+});
+
+test('report figures accept only real uploaded-image references and valid section anchors', () => {
+  const imageSources = [
+    ...sources,
+    { id: 'img-login', kind: 'image', title: '登录页.png', url: '/api/v1/research/attachments/img-login', excerpt: '登录界面截图' },
+    { id: 'img-chart', kind: 'image', title: '图表.png', url: '/api/v1/research/attachments/img-chart', excerpt: '数据图表截图' },
+    { id: 'att-notes', kind: 'attachment', title: '访谈纪要.txt', excerpt: '纯文本附件' },
+  ];
+  const withFigures = { ...product, figures: [
+    { sourceId: 'S3', section: 'coreFeatures', caption: '登录页展示了账号密码与第三方登录入口。' },
+    { sourceId: 'S3', section: 'overview', caption: '同一张图片第二次出现应被忽略。' },
+    { sourceId: 'S5', section: 'overview', caption: '附件不是图片，不能成为报告配图。' },
+    { sourceId: 'S1', section: 'conclusion', caption: '网页资料不是用户图片，不能成为报告配图。' },
+  ] };
+  assert.equal(validateReportShape(withFigures, PRODUCT_REPORT_SCHEMA), null);
+  const parsed = parseGeneratedResearchReport('product', JSON.stringify(withFigures), imageSources);
+  assert.ok(parsed);
+  assert.deepEqual(parsed.figures, [{ sourceId: 'img-login', section: 'coreFeatures', caption: '登录页展示了账号密码与第三方登录入口。' }]);
+  assert.ok(parsed.sourceIds.includes('img-login'));
+  assert.ok(!parsed.sourceIds.includes('att-notes'));
+  const tech = parseGeneratedResearchReport('technology', JSON.stringify({ ...technology, figures: [{ sourceId: 'S4', section: 'principles', caption: '界面中的处理流程验证了检索与重排机制。' }] }), imageSources);
+  assert.ok(tech);
+  assert.deepEqual(tech.figures, [{ sourceId: 'img-chart', section: 'principles', caption: '界面中的处理流程验证了检索与重排机制。' }]);
+  assert.match(validateReportShape({ ...product, figures: [{ sourceId: 'S3', section: 'openQuestions', caption: '不允许的章节锚点。' }] }, PRODUCT_REPORT_SCHEMA), /section/);
+  assert.match(validateReportShape({ ...product, figures: [{ sourceId: 'S3', section: 'overview', caption: '配图1' }, { sourceId: 'S3', section: 'overview', caption: '配图2' }, { sourceId: 'S3', section: 'overview', caption: '配图3' }, { sourceId: 'S3', section: 'overview', caption: '配图4' }, { sourceId: 'S3', section: 'overview', caption: '配图5' }] }, PRODUCT_REPORT_SCHEMA), /too many items/);
+});
+
+test('screenshot semantic naming sends images to the multimodal model and enforces eight characters max', async () => {
+  let captured = null;
+  const fakeFetch = async (_url, init) => { captured = JSON.parse(init.body); return completion(JSON.stringify({ names: ['「登录界面截图。」', '这是一个超过八个字符的图片名称'] })); };
+  const images = [
+    { sourceId: 'img-1', label: 'M1', title: 'image.png', mimeType: 'image/png', dataBase64: 'iVBORw0KGgo=' },
+    { sourceId: 'img-2', label: 'M2', title: 'error.png', mimeType: 'image/png', dataBase64: 'iVBORw0KGgo=' },
+  ];
+  const names = await nameResearchImages(images, config, { fetchImpl: fakeFetch });
+  assert.deepEqual(names, ['登录界面截图', '这是一个超过八个']);
+  assert.equal(captured.model, 'test-model');
+  assert.equal(captured.response_format.json_schema.name, 'research_image_names');
+  const parts = captured.messages.at(-1).content;
+  assert.ok(Array.isArray(parts));
+  assert.equal(parts.filter(part => part.type === 'image_url').length, 2);
+  assert.equal(parts[1].image_url.url, 'data:image/png;base64,iVBORw0KGgo=');
+  assert.match(captured.messages[0].content, /不超过 8 个字符/);
+  const failed = await nameResearchImages(images, config, { fetchImpl: async () => completion(JSON.stringify({ names: ['只有一个'] })) });
+  assert.equal(failed, null);
 });
 
 test('generated report parser trims text, validates shape, deduplicates tags and resolves citations to real source ids', () => {
@@ -124,7 +172,7 @@ test('chat request carries role-specific instructions, untrusted evidence delimi
   assert.match(reportMessages[0].content, /只返回一个 JSON 对象/);
   assert.ok(reportMessages[0].content.includes('"takeaways"'));
   assert.match(reportMessages[0].content, /"RAG"/);
-  assert.match(reportMessages.at(-1).content, /技术学习成果/);
+  assert.match(reportMessages.at(-1).content, /技术研究报告/);
   assert.equal(reportMessages.at(-1).role, 'user');
 });
 

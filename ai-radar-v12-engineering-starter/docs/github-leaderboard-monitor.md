@@ -32,6 +32,32 @@ GitHub 没有统一的一个“总榜”，常见来源可以分成四类：
 
 一次运行发 **7 个 Search 请求 + 3 个 Trending HTML 请求**。GitHub Search API 未认证限制是 10 请求/分钟，已留出余量；配置 `GITHUB_TOKEN` 后为 30/分钟。Trending 卡片不含 `repo_id / created_at / topics`，系统会用 `GET /repos/{owner}/{repo}` 补全（未认证 Core 60/小时、带 token 5000/小时）。Trending 页面布局变化导致解析不到卡片时，该来源记为 `github_trending_unreadable`，不会伪造成功。Search/网络失败只影响对应来源，其余来源继续；全部失败整轮记为 `failed`。
 
+### AI Awesome 精选目录（10 个发现来源）
+
+`awesome` 不是 GitHub 官方榜单，而是社区精选目录；`topic:awesome` 有上万仓库，大量低星、停更或只是链接堆。按 2026-12-28 最新 Star 快照，从**直接面向 AI、社区维护的 Awesome 目录**中取 Star 最高的 10 个（剔除 `funNLP` 这类泛 NLP 工具库和 `500-AI-...Projects` 这类纯项目合集）：
+
+| # | 目录 | 选择时 Star | 重点 | 外部 GitHub 项目 |
+|---:|---|---:|---|---:|
+| 1 | [f/prompts.chat](https://github.com/f/prompts.chat)（原 Awesome ChatGPT Prompts） | 181,714 | 提示词、AI 工作流与社区产品 | 0 |
+| 2 | [Shubhamsaboo/awesome-llm-apps](https://github.com/Shubhamsaboo/awesome-llm-apps) | 149,764 | Agent、Skills、RAG 应用 | 0 |
+| 3 | [punkpeye/awesome-mcp-servers](https://github.com/punkpeye/awesome-mcp-servers) | 99,681 | MCP Servers/工具 | 5,073 |
+| 4 | [ComposioHQ/awesome-claude-skills](https://github.com/ComposioHQ/awesome-claude-skills) | 82,396 | Claude Skills/工作流 | 36 |
+| 5 | [hesreallyhim/awesome-claude-code](https://github.com/hesreallyhim/awesome-claude-code) | 60,955 | Claude Code 扩展/工作流 | 226 |
+| 6 | [sickn33/agentic-awesome-skills](https://github.com/sickn33/agentic-awesome-skills) | 55,665 | 跨 Coding Agent 可复用 Skills | 708 |
+| 7 | [github/awesome-copilot](https://github.com/github/awesome-copilot) | 42,512 | Copilot instructions/agents/skills | 0 |
+| 8 | [PatrickJS/awesome-cursorrules](https://github.com/PatrickJS/awesome-cursorrules) | 41,281 | Cursor 规则 | 0 |
+| 9 | [Leey21/awesome-ai-research-writing](https://github.com/Leey21/awesome-ai-research-writing) | 36,995 | AI 辅助研究与学术写作 | 5 |
+| 10 | [e2b-dev/awesome-ai-agents](https://github.com/e2b-dev/awesome-ai-agents) | 31,524 | 自主 Agent 项目/框架 | 115 |
+
+**这些目录是发现来源，不把目录仓库本身当作 AI 技术实体入库。** 系统读取每个 README，见 [github-awesome.ts](../apps/api/src/github-awesome.ts)：
+
+- 只提取 README 中指向**外部 GitHub 仓库**的链接；`/owner/repo/issues`、`/tree/main`、`.git` 等统一为 `owner/repo`，保留精选出现顺序。跳过目录自身、其他 `awesome`/`awsome` 同类目录、GitHub 导航/营销路径、附件与 all-contributors 等噪声；同一个链接只取第一次出现。
+- 10 个目录中，6 个是外链收录型，可挖出外部项目；另外 4 个是仓库内 Prompt、规则、模板或配置画廊，没有外部项目链接。它们仍被每日读取并显示为 `ok / links=0 / note=no_external_github_projects`，不会误报失败，也不会把内部规则文件硬塞进知识图谱。
+- 每天用 **round-robin** 在可挖目录间轮流取尚未见过的项目，默认最多 **10 个**（`AWESOME_METADATA_MAX_PER_RUN`），防止 `awesome-mcp-servers` 这种巨大目录独占名额。已存在于 `gh_repos` 的项目直接跳过；读取失败/404 不占后续名额。
+- 取到项目后调用 `GET /repos/{owner}/{repo}` 获取真实元数据，随后与普通榜单项目完全同一条 AI triage、已有词条查重、2020+ 时间线、摘要与属性校验。来源写入 `source_keys_json`（如 `awesome:ai-agents`）及 `gh_monitor_rankings`（source_key=`awesome:<key>`，rank=该链接在目录中的顺序），`decision_reason` 标明 `GitHub Awesome 精选目录挖掘新增`。
+- **质量门槛：链接项目自身 Star ≥ 1000** 才进入 AI triage（`AWESOME_MIN_STARS`）。目录会收录早期实验，但 AI Radar 只沉淀已有显著采用信号的项目；低于门槛的项目保留真实元数据、标记 `skipped / awesome_below_star_threshold`，不再调用 AI、不占以后名额。404/410/451 记为 `skipped / awesome_link_unavailable`；403/429 等暂时失败仅计 `awesomeDeferred`，下次重试。
+- AI triage 每轮为 Awesome 新发现保留一小段名额（`min(4, max(1, floor(requested/4)))`）：默认 24 条时预留 4 条，手动 `limit` 1/4/6/8 时分别 1/1/1/2 条，避免原有高星积压让新发现永远饿死。
+
 ## 2. 每 24 小时调度
 
 `apps/api/wrangler.toml`：
@@ -45,9 +71,9 @@ crons = ["0 0 * * *"]
 - `scheduled()` 用 `ctx.waitUntil(runGithubMonitor(env, { trigger: 'cron' }))` 执行完整任务，不需要前端在线。
 - 运行记录保存 `started_at / finished_at / status / stats_json / error`，状态为 `completed / partial / failed`。
 - 30 分钟内已有 `running` 任务时拒绝并发（手动接口返回 409 `already_running`）。
-- 首次启用时历史积压较多：**每轮最多 AI 处理 24 个 pending 仓库**（`GITHUB_MONITOR_MAX_TRIAGE` 可调，手动接口可传 `limit` 1–60），每批 6 个（`GITHUB_MONITOR_BATCH_SIZE` 1–10）。剩余仓库保留 `pending`，后续每天继续，不会丢失；一轮内优先处理 Star 更高的仓库。
+- 首次启用时历史积压较多：**每轮最多 AI 处理 24 个 pending 仓库**（`GITHUB_MONITOR_MAX_TRIAGE` 可调，手动接口可传 `limit` 1–60），每批 6 个（`GITHUB_MONITOR_BATCH_SIZE` 1–10）。剩余仓库保留 `pending`，后续每天继续，不会丢失；常规 pending 优先处理 Star 更高的仓库，同时按上文规则为 Awesome 新发现保留小段名额。
 - AI 网关临时超时/5xx 时任务为 `partial`，仓库保持 `pending` 且不消耗“无效输出”重试次数；结构化输出连续无效最多 3 次后标记 `invalid`，不会写入猜测内容。
-- **Workers Free 的 50 次出站 fetch 预算**：一次调用包含 7 个 Search、3 个 Trending 页面、Trending-only 仓库的 Repos API 补全和 AI 调用（每批最坏情况两次：首次预算 + `finish_reason=length` 后的大预算重试）。`githubMonitorRequestPlan()` 在运行开始时预留最坏模型调用数，其余才是本轮元数据补全次数；默认 24/6 配置下补全预算为 30 次。历史已保存的 Trending 元数据直接复用，不再重复请求。若手动 `limit` 很大而 batch 很小，会自动加宽 batch（最多 10 条），而不是越过平台限制或丢弃 AI 待处理项。
+- **Workers Free 的 50 次出站 fetch 预算**：一次调用包含 10 个榜单请求（7 Search + 3 Trending）+ 10 个 `raw.githubusercontent.com` 的 Awesome README 请求 + 链接项目 Repos API 元数据 + Trending-only 仓库 Repos API 补全 + AI 调用（每批最坏情况两次：首次预算 + `finish_reason=length` 后的大预算重试）。`githubMonitorRequestPlan()` 在运行开始时预留最坏模型调用数，并在固定网络采集之后拆分辅助预算：默认 24/6 时 `reservedModelRequests=8`，`auxiliaryBudget=20`，其中 `awesomeMetadataBudget=10`、`enrichmentBudget=10`，加上 20 个固定请求与 2 个安全余量正好 50。`limit` 较大时自动加宽 batch（最多 10 条），而不是越过平台限制或丢弃 AI 待处理项。历史已保存的 Trending 元数据直接复用；链接项目也已存在于 `gh_repos` 时不再请求。
 - 元数据补全因预算或临时 API 错误未完成时，仓库保留 `triage_status=pending / decision=pending / decision_reason=awaiting_github_metadata`，不会送给模型、也不会永久标记 skipped；下一轮优先用 GitHub 创建日期补全后正常进入 AI 队列。在线 `status` 分别返回 `pending`（全部待处理）、`triageReady`（元数据齐全可进入 AI）和 `awaitingMetadata`。
 
 ## 3. 完整处理链路
@@ -56,13 +82,14 @@ crons = ["0 0 * * *"]
 Cron 00:00 UTC / 管理员手动运行
         │
         ▼
-并行/顺序读取 10 个 GitHub 榜单
+读取 10 个 GitHub 榜单 + 10 个 AI Awesome 精选目录 README
         │
         ├─ Search API 返回完整元数据（id/name/desc/topics/lang/star/fork/created/pushed）
-        └─ Trending HTML 解析 owner/repo、描述、语言、Star、Fork、周期新增 Star；缺失元数据用 Repos API 补齐（受 50-fetch 预算约束，先复用已存元数据）
+        ├─ Trending HTML 解析 owner/repo、描述、语言、Star、Fork、周期新增 Star；缺失元数据用 Repos API 补齐（先复用已存元数据）
+        └─ Awesome README 解析外部 GitHub 链接；round-robin 选最多 10 个未见项目，Repos API 取元数据；Star < 1000 记录 skipped 不送模型
         │
         ▼
-按 full_name 聚合去重，写入 gh_repos（全量仓库观察）与 gh_monitor_rankings（本轮每个来源的名次）
+按 full_name 聚合去重，写入 gh_repos（全量仓库观察 + Awesome 链接项目来源）与 gh_monitor_rankings（本轮名次/链接顺序）
         │
         ├─ 缺少可靠创建日期 → decision=pending / reason=awaiting_github_metadata（后续运行补全，不调用模型）
         ├─ created_at < 2020-01-01 → skipped（保持知识图谱 2020+ 的时间线范围）
@@ -71,7 +98,7 @@ Cron 00:00 UTC / 管理员手动运行
         │
         ▼
 每批送入真实 AI 模型（deepseek-flash）
-  输入：仓库名、描述、topics、语言、Star/Fork、GitHub 创建日期、来源榜单 + 当前完整 kg_entries 名称清单
+  输入：仓库名、描述、topics、语言、Star/Fork、GitHub 创建日期、来源榜单（含 awesome:<目录>）+ 当前完整 kg_entries 名称清单
   输出：是否 AI 相关；若相关 → 规范名 / concept|technology|product / 两段中文摘要 / 重要性 / 标签 / 理由
         │
         ├─ aiRelated=false → not_ai
@@ -148,12 +175,12 @@ Cron 00:00 UTC / 管理员手动运行
 |---|---|---|
 | `DB` | 是 | 现有 staging D1；先应用迁移 0018 |
 | `AI_API_KEY` / `AI_BASE_URL` / `AI_MODEL` | AI 总结必需 | 复用已有真实模型配置；未配置时监控仍采集榜单和记录观察，但 pending 不处理、run 为 partial |
-| `GITHUB_TOKEN` | 推荐，可选 | Fine-grained 只读 public repo 即可；提高 API 限额并减少匿名限流。不是必需，未配置可运行但首次 3 个 Trending 页面的补全请求与 7 个 Search 请求需在限额内。**线上目前未配置**，实测手动运行 10/10 来源成功；若后续出现 `github_search_http_403` 或补全持续失败，应添加只读 token（用 `wrangler secret put GITHUB_TOKEN` 或 GitHub Actions 加密 secret，严禁写进前端） |
+| `GITHUB_TOKEN` | 强烈推荐，可选 | Fine-grained 只读 public repo 即可；Search 从 10/分钟升至 30/分钟，Core 从 60/小时升至 5000/小时。现在每轮还需要最多 10 个链接项目的 Repos API 元数据，匿名 Core 配额更容易紧张；未配置仍可运行并自动控制预算。若出现 `github_search_http_403`、`awesome:*:metadata_http_403/429` 或补全持续失败，应添加只读 token（`wrangler secret put GITHUB_TOKEN`，严禁写进前端）。**线上目前未配置** |
 | `GITHUB_MONITOR_MAX_TRIAGE` | 否 | 每轮最多 AI 处理多少 pending 仓库，默认 24 |
 | `GITHUB_MONITOR_BATCH_SIZE` | 否 | 每次模型调用包含多少仓库，默认 6，最大 10 |
 | `KNOWLEDGE_PASSWORD` 或 `TOPIC_DOCUMENTS_PASSWORD` | 管理接口 | 沿用已有管理员 cookie 鉴权 |
 
-这些值放 Worker 环境变量/secrets（本地 `.dev.vars`，且已被 gitignore）。不要把 token 写入前端。`GITHUB_MONITOR_MAX_TRIAGE` / `BATCH_SIZE` 仍按上表解析，但实际运行会经过 `githubMonitorRequestPlan()`：必要时自动加宽 batch，确保 10 个榜单请求 + 最坏 AI 重试 + 元数据补全不超过 Free 计划单次 50 个 fetch；不要通过 `[limits]` 提高限额，线上账户为 Free 计划且该配置会被拒绝。
+这些值放 Worker 环境变量/secrets（本地 `.dev.vars`，且已被 gitignore）。不要把 token 写入前端。`GITHUB_MONITOR_MAX_TRIAGE` / `BATCH_SIZE` 仍按上表解析，但实际运行会经过 `githubMonitorRequestPlan()`：必要时自动加宽 batch，确保 10 个榜单请求 + 10 个 Awesome README + 最坏 AI 重试 + Awesome/ Trending 元数据补全不超过 Free 计划单次 50 个 fetch；不要通过 `[limits]` 提高限额，线上账户为 Free 计划且该配置会被拒绝。
 
 ## 8. 管理接口
 
@@ -161,7 +188,7 @@ Cron 00:00 UTC / 管理员手动运行
 
 | Method | Path | 说明 |
 |---|---|---|
-| GET | `/status` | 10 个来源列表、cron 配置、AI/GitHub token 是否配置、各 decision 数量、总 `pending`、可进入 AI 的 `triageReady`、等待元数据的 `awaitingMetadata`、最近 60 条已插入记录、最近 12 次运行及统计（含 `enrichmentRequests` / `enrichmentDeferred` / `awaitingMetadata`） |
+| GET | `/status` | 10 个榜单来源 + `awesomeSources` 10 个精选目录（repo、focus、选择时 Star、`discovery-source`）与 `awesomeSelection` 规则、cron 配置、AI/GitHub token 是否配置、各 decision 数量、总 `pending`、可进入 AI 的 `triageReady`、等待元数据的 `awaitingMetadata`、`awesomePending`、最近 60 条已插入记录、最近 12 次运行及统计（含 `enrichmentRequests` / `enrichmentDeferred`、`awesome`、`awesomeDiscovered`、`awesomeMetadataRequests`、`awesomeDeferred`、`awesomeUnavailable`、`awesomeFiltered`） |
 | POST | `/run` | 手动运行一次；可传 `{ "limit": 1..60 }` 限制本轮 AI 处理数。成功/partial 返回 200 `{run}`，已有运行 409，整轮失败 502 |
 
 手动运行示例：
@@ -175,7 +202,7 @@ curl.exe -b cookies.txt -H "content-type: application/json" -d '{"limit":4}' `
   http://127.0.0.1:8787/api/v1/github-monitor/run
 ```
 
-手动 `limit` 只影响本轮挑多少个 pending 进行 AI 处理，不跳过任何榜单采集。每次手动运行仍会重新抓取 10 个来源并记录一轮排名快照。 
+手动 `limit` 只影响本轮挑多少个 pending 进行 AI 处理，不跳过任何榜单或 Awesome 目录采集。每次手动运行仍会重新抓取 10 个榜单、读取 10 个精选目录，并记录一轮排名/发现快照。若某个 README 临时不可达，其余来源继续，整轮为 `partial` 并记录 `awesome:<key>:github_readme_unreachable`，下一轮自动重读。
 
 ## 9. 本地验证（2026-12-27）
 
@@ -204,4 +231,18 @@ curl.exe -b cookies.txt -H "content-type: application/json" -d '{"limit":4}' `
 6. **修复后线上实测**：`POST /api/v1/github-monitor/run {"limit":2}` → HTTP 200，`run.status=completed`，10/10 来源成功，279 条观察 / 200 个唯一仓库，`enrichmentRequests=2`、`invalid=0`、无错误。AI 插入 `REA`（`morluto/rea`，product，importance 88，appeared_on 2026-04-14，attributes: Agent Skills / Binary Analysis / CLI / MCP / Reverse Engineering / Security），并把 `openclaw/openclaw` 正确判为 `OpenClaw` 的 `duplicate`。线上知识图谱从 184 增至 **185**，原有 184 条未被改写。
 7. **验证后的队列**：`runs=4`（3 次早期 partial 诊断运行留在审计记录中，1 次 completed），`inserted=1, duplicate=1, not_ai=23, skipped=46, pending=129`，其中 `triageReady=128, awaitingMetadata=1`；该仓库下一轮会自动重试元数据补全，不消耗 AI 额度。下一次自动 cron 为 2026-12-29 00:00 UTC（北京时间 08:00）。
 
-后续运维：定期查看 status 的 `pending / triageReady / awaitingMetadata / error` 与 runs；若持续 `github_search_http_403` 或缺元数据，配置只读 `GITHUB_TOKEN`；若 AI 失败，先看 run.error（`ai_timeout / ai_upstream_error / ai_unavailable / ai_invalid_output`）与 Worker tail，再检查网关/额度。不要把 `GITHUB_TOKEN` 或任何 AI key 写入前端、仓库或日志。
+后续运维：定期查看 status 的 `pending / triageReady / awaitingMetadata / awesomePending / error` 与 runs；若持续 `github_search_http_403`、`awesome:*:metadata_http_403` 或缺元数据，配置只读 `GITHUB_TOKEN`；若 AI 失败，先看 run.error（`ai_timeout / ai_upstream_error / ai_unavailable / ai_invalid_output`）与 Worker tail，再检查网关/额度。不要把 `GITHUB_TOKEN` 或任何 AI key 写入前端、仓库或日志。
+
+## 11. AI Awesome 精选目录接入验证（2026-12-28，本地）
+
+本次选择的 10 个目录与快照 Star 见第 1 节。代码新增 `github-awesome.ts`（目录清单、README 链接清洗、round-robin 选择、1000 Star 质量门槛），`github-monitor.ts` 负责读取 README、补齐链接项目元数据并写入既有 `gh_repos` 队列；**无需新迁移**，继续使用 0018 的三张表。`gh_repos.source_keys_json` 记录 `awesome:<目录>`，`gh_monitor_rankings.source_key` 同样可追溯，`decision_reason` 标明由哪个目录挖掘。
+
+本地用真实网络、真实 Worker 和真实 `deepseek-flash` 连续运行 3 次小批量（`limit` 6 / 8 / 8）：
+
+- **第一轮 `completed`**：10 个榜单 + 10 个 README 全部读取。6 个外链型目录分别解析出 5,073（MCP Servers）、36（Claude Skills）、226（Claude Code）、708（Agentic Skills）、5（AI Research Writing）、115（AI Agents）个外部 GitHub 项目；4 个仓库内画廊型目录（prompts.chat、awesome-llm-apps、awesome-copilot、awesome-cursorrules）为 `ok / links=0 / note=no_external_github_projects`。取回 10 个新链接项目元数据，AI 处理 6 个（1 个 Awesome 预留 + 5 个常规积压），插入 `Ponytail`、`Orca`、`MarkItDown`、`Claw Code`，`Claude Code` / `Agent Skills` 正确判重。
+- **第二轮 `completed`**：继续取回 10 个候选，其中一个 MCP 链接已失效（404，记为 `awesome_link_unavailable`）。**Awesome 来源新增 `E2B`（`e2b-dev/E2B`，technology，Importance 78，appeared_on 2023-03-04）**；同轮常规队列新增 `Ollama`、`Graphify`、`Stable Diffusion Web UI`，`AutoGPT` 等正确判重。
+- **第三轮 `partial`（单个来源瞬时网络错误，非代码失败）**：`Leey21/awesome-ai-research-writing` 的 raw README 瞬时 `github_readme_unreachable`，其余 9 个目录和 10 个榜单正常继续。**Awesome 来源新增 `treg`（`superdesigndev/treg`，technology，Importance 70，appeared_on 2026-07-15，约 1.1 万 Star 的 Agent 工具/凭证注册中心）**；同轮常规队列新增 `cc-switch`、`Open WebUI`、`Spec-Driven Development规范驱动开发`、`ComfyUI`。下一轮会自动重读失败目录，不丢来源。
+- **质量门槛生效**：三轮取回的链接项目中，`<1000 Star` 的早期实验项目统一归档为 `skipped / awesome_below_star_threshold`（保留真实元数据，不送 AI、不再占名额）。前两轮验证时门槛尚未写入代码，产生的低星 pending 已在本地用同一原因归档；最终代码在取回元数据时直接过滤，第三轮实时过滤 8 个。AI 判定不相关示例：`luongnv89/claude-howto`（4.8 万 Star 的纯入门教程/模板，不沉淀为产品）。`numman-ali/openskills` 被正确归并到已有 `Agent Skills智能体技能`，未新增重复词条。
+- 最终本地状态：`gh_repos` 共 234 行 = `inserted 20 / duplicate 10 / not_ai 28 / skipped 66 / pending 110`，其中 Awesome 来源 `inserted 2（E2B、treg）/ duplicate 2 / not_ai 1 / pending 5 / skipped 19`。本地 `kg_entries` 从 195 增至 **208**，新增 13 条中 2 条直接由 Awesome 目录挖掘而来，其余为同轮常规队列正常处理；原有 195 条未被改写。`status` 返回 `sources=10`、`awesomeSources=10`、`awesomePending=5`。
+- 自动化：`github-monitor.test.js` 13 项通过，新增覆盖 10 个目录的选择快照、README 外部项目提取/噪声过滤、round-robin 与已见跳过、1000 Star 门槛，以及含 Awesome README 请求在内的全部 Free-plan 50-fetch 预算组合。TypeScript `--noEmit` 通过。
+- **已于 2026-12-29 随只改代码的版本发布到线上**：以上是本地 staging D1 / 本地 Worker 的真实运行记录。线上 Worker 已包含 `github-awesome.ts` 与本扩展（Pages 管理接口走同一 Worker 代理，无需另加路由）；只使用已在线上的 `0018` 三张表，部署过程没有修改线上 D1。线上 `GITHUB_TOKEN` 仍未配置，建议配置后再依赖大规模每日发现。

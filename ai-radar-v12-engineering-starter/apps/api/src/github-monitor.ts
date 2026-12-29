@@ -2,6 +2,7 @@ import { isAdmin, attributeId, nameTaken } from './knowledge-graph.ts';
 import { normalizeDisplayName, type KnowledgeAiConfig } from './knowledge-ai.ts';
 import { decodeHtmlEntities } from './research-content.ts';
 import { triageGithubRepos, type GithubTriageItem, type GithubTriageRepo } from './github-monitor-ai.ts';
+import { AWESOME_AI_SOURCES, AWESOME_MIN_STARS, parseAwesomeGithubLinks, selectAwesomeCandidates, type AwesomeAiSource, type AwesomeCandidate, type AwesomeLinkGroup } from './github-awesome.ts';
 
 export type GithubMonitorEnv = {
   DB?: D1Database;
@@ -62,6 +63,10 @@ type TriageStats = {
   notRelated: number; skipped: number; invalid: number; errors: string[];
   /** Free Workers plan: outbound fetches are capped per invocation. Trending cards without metadata are retried on later runs. */
   enrichmentRequests: number; enrichmentDeferred: number; awaitingMetadata: number;
+  /** Curated AI Awesome directories are discovery sources: README links are mined into ordinary pending repos. */
+  awesome: { key: string; repo: string; title: string; status: 'ok' | 'error'; links: number; error?: string; note?: string }[];
+  awesomeDiscovered: { repo: string; sourceRepo: string; sourceKey: string; linkRank: number }[];
+  awesomeMetadataRequests: number; awesomeDeferred: number; awesomeUnavailable: number; awesomeFiltered: number;
 };
 
 /** Cloudflare Workers Free allows 50 fetch subrequests per invocation. D1 binding calls do not count. */
@@ -71,11 +76,13 @@ const SUBREQUEST_SAFETY_MARGIN = 2;
 /** One triage batch can call the model twice (first budget, then the larger-budget retry). */
 const MAX_TRIAGE_CALLS_PER_BATCH = 2;
 const MAX_TRIAGE_BATCHES = 16;
+/** Maximum new linked repositories enriched per run; remaining links stay for later runs (README is re-read daily). */
+export const AWESOME_METADATA_MAX_PER_RUN = 10;
 
 /**
- * Size a run so collection (10 feeds) + Trending metadata enrichment + every possible model retry stays within
- * the Free plan's 50 outbound fetches. A large maxTriage with a tiny batch size widens the batch instead of
- * dropping repositories; the model schema accepts up to 12 repositories per call.
+ * Size a run so collection (10 leaderboards + 10 Awesome READMEs) + linked-repo metadata + Trending metadata
+ * enrichment + every possible model retry stays within the Free plan's 50 outbound fetches. A large maxTriage with
+ * a tiny batch size widens the batch instead of dropping repositories; the model schema accepts up to 12 per call.
  */
 export function githubMonitorRequestPlan(maxTriageValue: number, batchSizeValue: number) {
   const requested = Math.min(60, Math.max(1, Math.trunc(Number.isFinite(maxTriageValue) ? maxTriageValue : 24)));
@@ -83,8 +90,11 @@ export function githubMonitorRequestPlan(maxTriageValue: number, batchSizeValue:
   if (Math.ceil(requested / batchSize) > MAX_TRIAGE_BATCHES) batchSize = Math.min(10, Math.ceil(requested / MAX_TRIAGE_BATCHES));
   const aiBatches = Math.ceil(requested / batchSize);
   const reservedModelRequests = aiBatches * MAX_TRIAGE_CALLS_PER_BATCH;
-  const enrichmentBudget = Math.max(0, WORKER_SUBREQUEST_BUDGET - GITHUB_LEADERBOARD_SOURCES.length - reservedModelRequests - SUBREQUEST_SAFETY_MARGIN);
-  return { requested, batchSize, aiBatches, reservedModelRequests, enrichmentBudget };
+  // Every run reads the ten curated README files from raw.githubusercontent.com before the optional metadata fetches.
+  const auxiliaryBudget = Math.max(0, WORKER_SUBREQUEST_BUDGET - GITHUB_LEADERBOARD_SOURCES.length - AWESOME_AI_SOURCES.length - reservedModelRequests - SUBREQUEST_SAFETY_MARGIN);
+  const awesomeMetadataBudget = Math.min(AWESOME_METADATA_MAX_PER_RUN, auxiliaryBudget);
+  const enrichmentBudget = Math.max(0, auxiliaryBudget - awesomeMetadataBudget);
+  return { requested, batchSize, aiBatches, reservedModelRequests, auxiliaryBudget, awesomeMetadataBudget, enrichmentBudget };
 }
 export type GithubMonitorRun = { id: string; trigger: 'cron' | 'manual'; status: 'completed' | 'partial' | 'failed'; stats: TriageStats; error?: string };
 
@@ -187,6 +197,29 @@ async function collectSource(source: LeaderboardSource, now: Date, env: GithubMo
   }
 }
 
+type AwesomeReadmeResult = { source: AwesomeAiSource; status: 'ok' | 'error'; links: { fullName: string; rank: number }[]; error?: string; note?: string };
+
+/** Read one curated directory README. raw.githubusercontent.com is not the rate-limited REST API. */
+async function fetchAwesomeReadme(source: AwesomeAiSource, fetchImpl: typeof fetch): Promise<AwesomeReadmeResult> {
+  try {
+    const rawPath = source.repo.split('/').map(encodeURIComponent).join('/');
+    const response = await fetchImpl(`https://raw.githubusercontent.com/${rawPath}/HEAD/README.md`, {
+      headers: { accept: 'text/plain,text/markdown', 'user-agent': 'AI-Radar-GitHub-Leaderboard-Monitor/1.0' }, signal: AbortSignal.timeout(20_000),
+    });
+    if (!response.ok) return { source, status: 'error', links: [], error: `github_readme_http_${response.status}` };
+    const markdown = await response.text();
+    if (markdown.length > 2_000_000) return { source, status: 'error', links: [], error: 'github_readme_too_large' };
+    const links = parseAwesomeGithubLinks(markdown, source.repo);
+    // Some curated directories are prompt/rule/template galleries stored inside the repository itself.
+    // They are valid monitored sources even when they do not link out to external GitHub projects.
+    if (!links.length) return { source, status: 'ok', links: [], note: 'no_external_github_projects' };
+    return { source, status: 'ok', links };
+  } catch (error) {
+    const name = (error as { name?: string })?.name;
+    return { source, status: 'error', links: [], error: name === 'TimeoutError' || name === 'AbortError' ? 'github_readme_timeout' : 'github_readme_unreachable' };
+  }
+}
+
 async function enrichTrendingRepo(repo: CollectedRepo & { rank: number; sourceKey: string; aiTopic: boolean }, env: GithubMonitorEnv, fetchImpl: typeof fetch) {
   if (repo.repoId && repo.createdAt) return { ...repo, aiTopic: Boolean(repo.aiTopic || isLikelyAiRepo(repo)) };
   try {
@@ -233,7 +266,7 @@ async function insertKnowledgeEntry(db: D1Database, item: GithubTriageItem & { c
 }
 
 function emptyStats(): TriageStats {
-  return { sources: [], observations: 0, uniqueRepos: 0, newRepos: 0, pendingBeforeTriage: 0, aiRequested: 0, inserted: [], duplicates: [], notRelated: 0, skipped: 0, invalid: 0, errors: [], enrichmentRequests: 0, enrichmentDeferred: 0, awaitingMetadata: 0 };
+  return { sources: [], observations: 0, uniqueRepos: 0, newRepos: 0, pendingBeforeTriage: 0, aiRequested: 0, inserted: [], duplicates: [], notRelated: 0, skipped: 0, invalid: 0, errors: [], enrichmentRequests: 0, enrichmentDeferred: 0, awaitingMetadata: 0, awesome: [], awesomeDiscovered: [], awesomeMetadataRequests: 0, awesomeDeferred: 0, awesomeUnavailable: 0, awesomeFiltered: 0 };
 }
 
 /**
@@ -260,11 +293,19 @@ export async function runGithubMonitor(env: GithubMonitorEnv, options: { trigger
     // ── 1. Collect all leaderboards ────────────────────────────────────────────
     const collected: SourceCollection[] = [];
     for (const source of GITHUB_LEADERBOARD_SOURCES) collected.push(await collectSource(source, now, env, fetchImpl));
+    // Read the ten curated AI Awesome directories. They are discovery sources: only linked projects are inserted later.
+    const awesomeReadmes = await Promise.all(AWESOME_AI_SOURCES.map(source => fetchAwesomeReadme(source, fetchImpl)));
+    for (const result of awesomeReadmes) stats.awesome.push({ key: result.source.key, repo: result.source.repo, title: result.source.title, status: result.status, links: result.links.length, ...(result.error ? { error: result.error } : {}), ...(result.note ? { note: result.note } : {}) });
     const sourceErrors = collected.filter(source => source.status === 'error');
     for (const source of collected) stats.sources.push({ key: source.key, title: source.title, status: source.status, count: source.repos.length, ...(source.error ? { error: source.error } : {}) });
     stats.observations = collected.reduce((sum, source) => sum + source.repos.length, 0);
     if (sourceErrors.length) { status = 'partial'; stats.errors.push(...sourceErrors.map(source => `${source.key}:${source.error}`)); }
     if (sourceErrors.length === GITHUB_LEADERBOARD_SOURCES.length) throw new Error('all_github_sources_failed');
+    const awesomeErrors = awesomeReadmes.filter(result => result.status === 'error');
+    if (awesomeErrors.length) {
+      status = 'partial';
+      stats.errors.push(...awesomeErrors.map(result => `awesome:${result.source.key}:${result.error}`));
+    }
 
     // ── 2. Merge repos and enrich Trending entries with the repositories API ───
     const aggregated = new Map<string, CollectedRepo & { observations: { sourceKey: string; rank: number; starsGained: number | null; aiTopic: boolean }[] }>();
@@ -289,6 +330,54 @@ export async function runGithubMonitor(env: GithubMonitorEnv, options: { trigger
     const existingRows = await db.prepare('SELECT * FROM gh_repos').all<RepoRow>();
     const existingById = new Map(existingRows.results.map(row => [row.repo_id, row]));
     const existingByFullName = new Map(existingRows.results.map(row => [row.full_name.toLowerCase(), row]));
+    // ── 2b. Mine curated Awesome READMEs into ordinary repositories (round-robin, bounded by fetch budget) ──
+    const awesomeGroups: AwesomeLinkGroup[] = awesomeReadmes.filter(result => result.status === 'ok').map(result => ({ key: result.source.key, repo: result.source.repo, links: result.links }));
+    const alreadySeen = new Set<string>([...existingByFullName.keys(), ...aggregated.keys(), ...AWESOME_AI_SOURCES.map(source => source.repo.toLowerCase())]);
+    const awesomeCandidates = selectAwesomeCandidates(awesomeGroups, alreadySeen, plan.awesomeMetadataBudget);
+    const unavailableAwesome: (AwesomeCandidate & { source: AwesomeAiSource })[] = [];
+    const lowStarAwesome: { repo: CollectedRepo; sourceKey: string }[] = [];
+    for (let ci = 0; ci < awesomeCandidates.length; ci++) {
+      const candidate = awesomeCandidates[ci];
+      const source = AWESOME_AI_SOURCES.find(item => `awesome:${item.key}` === candidate.sourceKey)!;
+      stats.awesomeMetadataRequests++;
+      let response: Response | null = null;
+      let metadataError = '';
+      try {
+        response = await fetchImpl(`https://api.github.com/repos/${candidate.fullName}`, { headers: githubHeaders(env), signal: AbortSignal.timeout(15_000) });
+        if (response.ok) {
+          const item = await response.json() as Record<string, any>;
+          if (typeof item?.full_name !== 'string' || !Number.isFinite(Number(item?.id))) metadataError = 'invalid_repo_metadata';
+          else {
+            const mapped = mapApiRepo(item, candidate.sourceKey, candidate.linkRank, true);
+            // A curated directory lists early-stage experiments too. Only notable projects reach AI triage / KG.
+            if (mapped.stars < AWESOME_MIN_STARS) {
+              stats.awesomeFiltered++;
+              lowStarAwesome.push({ repo: mapped, sourceKey: candidate.sourceKey });
+              continue;
+            }
+            merge(mapped, { sourceKey: candidate.sourceKey, rank: candidate.linkRank, starsGained: null, aiTopic: true });
+            stats.observations++;
+            stats.awesomeDiscovered.push({ repo: candidate.fullName, sourceRepo: candidate.sourceRepo, sourceKey: candidate.sourceKey, linkRank: candidate.linkRank });
+            continue;
+          }
+        } else if ([404, 410, 451].includes(response.status)) {
+          unavailableAwesome.push({ ...candidate, source });
+          continue;
+        } else if (response.status === 403 || response.status === 429) {
+          stats.awesomeDeferred += awesomeCandidates.length - ci;
+          stats.errors.push(`awesome:${candidate.sourceKey}:metadata_http_${response.status}`);
+          status = 'partial';
+          break;
+        } else metadataError = `metadata_http_${response.status}`;
+      } catch (error) {
+        metadataError = (error as { name?: string })?.name === 'TimeoutError' || (error as { name?: string })?.name === 'AbortError' ? 'metadata_timeout' : 'metadata_unreachable';
+      }
+      if (metadataError) {
+        stats.awesomeDeferred++;
+        stats.errors.push(`awesome:${source.key}:${metadataError}`);
+        status = 'partial';
+      }
+    }
     for (const source of collected.filter(source => source.key.startsWith('trending-'))) {
       for (const repo of source.repos) {
         const key = repo.fullName.toLowerCase();
@@ -322,6 +411,19 @@ export async function runGithubMonitor(env: GithubMonitorEnv, options: { trigger
     // ── 3. Persist repositories + ranking observations ────────────────────────
     const writes: D1PreparedStatement[] = [];
     const rankingWrites: D1PreparedStatement[] = [];
+    // Broken links (404/410/451) are remembered as skipped tombstones so they do not consume a metadata slot every day.
+    for (const broken of unavailableAwesome) {
+      const repoId = `gh:${broken.fullName.toLowerCase()}`;
+      writes.push(db.prepare(`INSERT OR IGNORE INTO gh_repos (repo_id, full_name, html_url, description, language, topics_json, stars, forks, stars_gained, github_created_at, github_pushed_at, first_seen_at, last_seen_at, source_keys_json, triage_status, decision, decision_reason, processed_at, updated_at) VALUES (?, ?, ?, '', NULL, '[]', 0, 0, NULL, NULL, NULL, ?, ?, ?, 'processed', 'skipped', 'awesome_link_unavailable', ?, ?)`)
+        .bind(repoId, broken.fullName, `https://github.com/${broken.fullName}`, nowIso, nowIso, JSON.stringify([broken.sourceKey]), nowIso, nowIso));
+      stats.awesomeUnavailable++;
+    }
+    // Low-star discoveries keep their real metadata as skipped rows, so they consume neither AI calls nor future slots.
+    for (const low of lowStarAwesome) {
+      const repo = low.repo;
+      writes.push(db.prepare(`INSERT OR IGNORE INTO gh_repos (repo_id, full_name, html_url, description, language, topics_json, stars, forks, stars_gained, github_created_at, github_pushed_at, first_seen_at, last_seen_at, source_keys_json, triage_status, decision, decision_reason, processed_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, 'processed', 'skipped', 'awesome_below_star_threshold', ?, ?)`)
+        .bind(repo.repoId, repo.fullName, repo.htmlUrl, repo.description, repo.language, JSON.stringify(repo.topics), repo.stars, repo.forks, repo.createdAt || null, repo.pushedAt, nowIso, nowIso, JSON.stringify([low.sourceKey]), nowIso, nowIso));
+    }
     for (const repo of aggregated.values()) {
       const observations = repo.observations;
       const sourceKeys = [...new Set(observations.map(observation => observation.sourceKey))];
@@ -364,7 +466,14 @@ export async function runGithubMonitor(env: GithubMonitorEnv, options: { trigger
     // ── 4. AI triage of pending repos (bounded per run; rest stay pending) ─────
     const { requested, batchSize } = plan;
     // Repositories still waiting for GitHub metadata stay pending but are not sent to the model yet.
-    const pendingRows = await db.prepare("SELECT * FROM gh_repos WHERE triage_status = 'pending' AND github_created_at IS NOT NULL AND github_created_at >= '2020-01-01' ORDER BY stars DESC, repo_id ASC LIMIT ?").bind(requested).all<RepoRow>();
+    // Reserve a small slice of every run for Awesome-discovered projects so the existing backlog cannot starve them.
+    const allPending = await db.prepare("SELECT * FROM gh_repos WHERE triage_status = 'pending' AND github_created_at IS NOT NULL AND github_created_at >= '2020-01-01' ORDER BY stars DESC, repo_id ASC").all<RepoRow>();
+    const fromAwesome = (row: RepoRow) => safeParseArray<string>(row.source_keys_json).some(key => key.startsWith('awesome:'));
+    const awesomeReserve = Math.min(4, Math.max(1, Math.floor(requested / 4)));
+    const reservedAwesome = allPending.results.filter(fromAwesome).slice(0, awesomeReserve);
+    const reservedIds = new Set(reservedAwesome.map(row => row.repo_id));
+    const pendingResults = [...reservedAwesome, ...allPending.results.filter(row => !reservedIds.has(row.repo_id)).slice(0, Math.max(0, requested - reservedAwesome.length))];
+    const pendingRows = { results: pendingResults };
     stats.pendingBeforeTriage = pendingRows.results.length;
     const aiConfig: KnowledgeAiConfig = { apiKey: env.AI_API_KEY ?? env.OPENAI_API_KEY ?? env.DEEPSEEK_API_KEY, baseUrl: env.AI_BASE_URL, model: env.AI_MODEL };
     if (pendingRows.results.length && !aiConfig.apiKey) {
@@ -430,7 +539,10 @@ export async function runGithubMonitor(env: GithubMonitorEnv, options: { trigger
           }
           const entryId = await insertKnowledgeEntry(db, { ...item, name, category, importance, summary: cleanSummary }, repo, nowIso);
           stats.inserted.push({ repo: repo.full_name, name, category, importance, stars: repo.stars });
-          const auditReason = `GitHub 榜单监控新增：${repo.full_name}（AI 判定 ${category}）`;
+          const discoveredVia = safeParseArray<string>(repo.source_keys_json).filter(key => key.startsWith('awesome:'));
+          const auditReason = discoveredVia.length
+            ? `GitHub Awesome 精选目录挖掘新增：${repo.full_name}（来源 ${discoveredVia.join(', ')}；AI 判定 ${category}）`
+            : `GitHub 榜单监控新增：${repo.full_name}（AI 判定 ${category}）`;
           updates.push(db.prepare("UPDATE gh_repos SET triage_status='processed', ai_related=1, candidate_name=?, category=?, importance=?, summary=?, attributes_json=?, decision='inserted', decision_reason=?, kg_entry_id=?, processed_at=?, updated_at=? WHERE repo_id=?")
             .bind(name, category, importance, cleanSummary, JSON.stringify(item.attributes), auditReason, entryId, nowIso, nowIso, repo.repo_id));
         }
@@ -467,16 +579,19 @@ export async function serveGithubMonitor(request: Request, url: URL, env: Github
       env.DB.prepare('SELECT decision, COUNT(*) AS count FROM gh_repos GROUP BY decision').all<{ decision: string | null; count: number }>(),
       env.DB.prepare("SELECT r.full_name, r.html_url, r.stars, r.candidate_name, r.category, r.importance, r.decision_reason, r.kg_entry_id, r.processed_at FROM gh_repos r WHERE r.decision='inserted' ORDER BY r.processed_at DESC, r.stars DESC LIMIT 60").all(),
       env.DB.prepare("SELECT COUNT(*) AS count FROM gh_repos WHERE triage_status='pending'").first<{ count: number }>(),
-      env.DB.prepare("SELECT SUM(CASE WHEN triage_status='pending' AND github_created_at >= '2020-01-01' THEN 1 ELSE 0 END) AS ready, SUM(CASE WHEN triage_status='pending' AND (github_created_at IS NULL OR github_created_at < '2020-01-01') THEN 1 ELSE 0 END) AS awaiting FROM gh_repos").first<{ ready: number | null; awaiting: number | null }>(),
+      env.DB.prepare("SELECT SUM(CASE WHEN triage_status='pending' AND github_created_at >= '2020-01-01' THEN 1 ELSE 0 END) AS ready, SUM(CASE WHEN triage_status='pending' AND (github_created_at IS NULL OR github_created_at < '2020-01-01') THEN 1 ELSE 0 END) AS awaiting, SUM(CASE WHEN triage_status='pending' AND source_keys_json LIKE '%\"awesome:%' THEN 1 ELSE 0 END) AS awesome FROM gh_repos").first<{ ready: number | null; awaiting: number | null; awesome: number | null }>(),
     ]);
     return monitorJson({
       sources: GITHUB_LEADERBOARD_SOURCES.map(({ key, title, kind, description, aiTopic }) => ({ key, title, kind, description, aiTopic: Boolean(aiTopic) })),
+      awesomeSources: AWESOME_AI_SOURCES.map(({ key, repo, title, focus, stars }) => ({ key: `awesome:${key}`, repo, title, focus, starsAtSelection: stars, url: `https://github.com/${repo}`, role: 'discovery-source' })),
+      awesomeSelection: { selectedOn: '2026-12-28', criterion: 'AI 相关、社区维护的 Awesome 目录，按 Star 总数取前 10；剔除泛项目合集和与 AI 无直接关系的仓库', linkedRepoMetadataBudget: AWESOME_METADATA_MAX_PER_RUN, linkedRepoMinStars: AWESOME_MIN_STARS },
       schedule: { cron: '0 0 * * *', timezone: 'UTC', everyHours: 24 },
       configured: { ai: Boolean(env.AI_API_KEY ?? env.OPENAI_API_KEY ?? env.DEEPSEEK_API_KEY), githubToken: Boolean(env.GITHUB_TOKEN?.trim()) },
       counts: Object.fromEntries(counts.results.map(row => [row.decision ?? 'pending', Number(row.count)])),
       pending: Number(pending?.count ?? 0),
       triageReady: Number(readiness?.ready ?? 0),
       awaitingMetadata: Number(readiness?.awaiting ?? 0),
+      awesomePending: Number(readiness?.awesome ?? 0),
       inserted: inserted.results,
       runs: runs.results.map(row => ({ id: row.id, trigger: row.trigger, startedAt: row.started_at, finishedAt: row.finished_at, status: row.status, stats: safeParseJson(row.stats_json, {}), error: row.error })),
     });

@@ -4,18 +4,22 @@ import {
   GITHUB_LEADERBOARD_SOURCES, WORKER_SUBREQUEST_BUDGET, githubImportance, githubMonitorRequestPlan, isLikelyAiRepo, parseTrendingRepos, sanitizeInsertedSummary,
 } from '../src/github-monitor.ts';
 import { buildGithubTriageMessages, parseGithubTriageItems, triageGithubRepos } from '../src/github-monitor-ai.ts';
+import { AWESOME_AI_SOURCES, AWESOME_MIN_STARS, parseAwesomeGithubLinks, selectAwesomeCandidates } from '../src/github-awesome.ts';
 import worker from '../src/index.ts';
 
 test('GitHub monitor stays inside the Free Workers fetch budget for every supported manual/env tuning combination', () => {
   const defaultPlan = githubMonitorRequestPlan(24, 6);
-  assert.deepEqual({ requested: defaultPlan.requested, batchSize: defaultPlan.batchSize, aiBatches: defaultPlan.aiBatches, reservedModelRequests: defaultPlan.reservedModelRequests, enrichmentBudget: defaultPlan.enrichmentBudget },
-    { requested: 24, batchSize: 6, aiBatches: 4, reservedModelRequests: 8, enrichmentBudget: 30 });
+  assert.deepEqual({ requested: defaultPlan.requested, batchSize: defaultPlan.batchSize, aiBatches: defaultPlan.aiBatches, reservedModelRequests: defaultPlan.reservedModelRequests, auxiliaryBudget: defaultPlan.auxiliaryBudget, awesomeMetadataBudget: defaultPlan.awesomeMetadataBudget, enrichmentBudget: defaultPlan.enrichmentBudget },
+    { requested: 24, batchSize: 6, aiBatches: 4, reservedModelRequests: 8, auxiliaryBudget: 20, awesomeMetadataBudget: 10, enrichmentBudget: 10 });
   for (const maxTriage of [1, 2, 12, 24, 60]) {
     for (const configuredBatch of [1, 2, 4, 6, 10]) {
       const plan = githubMonitorRequestPlan(maxTriage, configuredBatch);
       assert.ok(plan.batchSize >= 1 && plan.batchSize <= 10 && plan.batchSize >= configuredBatch, `batch ${configuredBatch} → ${plan.batchSize}`);
       assert.ok(plan.aiBatches <= 16 && plan.reservedModelRequests === plan.aiBatches * 2);
-      assert.ok(GITHUB_LEADERBOARD_SOURCES.length + plan.enrichmentBudget + plan.reservedModelRequests <= WORKER_SUBREQUEST_BUDGET);
+      assert.equal(plan.awesomeMetadataBudget, Math.min(10, plan.auxiliaryBudget));
+      assert.equal(plan.enrichmentBudget + plan.awesomeMetadataBudget, plan.auxiliaryBudget);
+      assert.ok(GITHUB_LEADERBOARD_SOURCES.length + AWESOME_AI_SOURCES.length + plan.auxiliaryBudget + plan.reservedModelRequests <= WORKER_SUBREQUEST_BUDGET,
+        `10 leaderboards + 10 Awesome READMEs + ${plan.auxiliaryBudget} auxiliary + ${plan.reservedModelRequests} model calls must fit the Free plan`);
       assert.ok(plan.requested <= plan.aiBatches * plan.batchSize, 'the widened batch still fits every requested repository');
     }
   }
@@ -30,6 +34,61 @@ test('GitHub monitor covers official Trending plus Search-derived total, fork, r
   assert.equal(GITHUB_LEADERBOARD_SOURCES.filter(source => source.kind === 'search').length <= 10, true, 'unauthenticated Search API allows 10 requests/min');
   assert.equal(GITHUB_LEADERBOARD_SOURCES.find(source => source.key === 'overall-stars').perPage, 50);
   assert.equal(GITHUB_LEADERBOARD_SOURCES.filter(source => source.aiTopic).length, 4);
+});
+
+test('AI Awesome selection is exactly ten curated AI-focused directories in descending Star order', () => {
+  assert.equal(AWESOME_AI_SOURCES.length, 10);
+  assert.deepEqual(AWESOME_AI_SOURCES.map(source => source.repo), [
+    'f/prompts.chat', 'Shubhamsaboo/awesome-llm-apps', 'punkpeye/awesome-mcp-servers', 'ComposioHQ/awesome-claude-skills',
+    'hesreallyhim/awesome-claude-code', 'sickn33/agentic-awesome-skills', 'github/awesome-copilot', 'PatrickJS/awesome-cursorrules',
+    'Leey21/awesome-ai-research-writing', 'e2b-dev/awesome-ai-agents',
+  ]);
+  assert.equal(new Set(AWESOME_AI_SOURCES.map(source => source.repo.toLowerCase())).size, 10);
+  assert.ok(AWESOME_AI_SOURCES.every((source, i) => i === 0 || AWESOME_AI_SOURCES[i - 1].stars >= source.stars));
+  assert.ok(AWESOME_AI_SOURCES.every(source => source.focus && source.title && source.key));
+  assert.ok(AWESOME_AI_SOURCES.every(source => source.stars >= 30_000), 'snapshot confirms every selected directory is a 30k+ Star AI list');
+  assert.equal(AWESOME_MIN_STARS, 1000, 'individual linked projects need notable adoption before AI triage');
+});
+
+test('Awesome README parser extracts external GitHub repositories in curation order and drops noise', () => {
+  const markdown = [
+    '# Awesome AI',
+    '- [Project A](https://github.com/Owner/Project-A)',
+    '- [Duplicate with issues path](https://github.com/owner/project-a/issues/12)',
+    '- [Project B with git suffix](https://github.com/org/repo.git)',
+    '- [Project C](http://www.github.com/acme/tool/)',
+    '- [Self](https://github.com/example/self-awesome)',
+    '- [Another curated list](https://github.com/punkpeye/awesome-mcp-servers)',
+    '- [Sibling awesome list](https://github.com/someone/awesome-agents)',
+    '- [Reserved navigation](https://github.com/topics/ai)',
+    '- [Marketing](https://github.com/features/copilot)',
+    '- Not GitHub [docs](https://example.com/org/project)',
+  ].join('\n');
+  assert.deepEqual(parseAwesomeGithubLinks(markdown, 'example/self-awesome'), [
+    { fullName: 'Owner/Project-A', rank: 1 }, { fullName: 'org/repo', rank: 2 }, { fullName: 'acme/tool', rank: 3 },
+  ]);
+  assert.deepEqual(parseAwesomeGithubLinks('no links here', 'example/self-awesome'), []);
+});
+
+test('Awesome discovery is round-robin, bounded, and skips already seen, self and sibling lists', () => {
+  const groups = [
+    { key: 'large', repo: 'x/large', links: [{ fullName: 'seen/repo', rank: 1 }, { fullName: 'a/one', rank: 2 }, { fullName: 'a/three', rank: 3 }] },
+    { key: 'small', repo: 'x/small', links: [{ fullName: 'b/one', rank: 1 }, { fullName: 'a/one', rank: 2 }, { fullName: 'b/two', rank: 3 }] },
+    { key: 'third', repo: 'x/third', links: [{ fullName: 'c/one', rank: 1 }] },
+  ];
+  const picked = selectAwesomeCandidates(groups, ['seen/repo'], 4);
+  assert.deepEqual(picked, [
+    { sourceKey: 'awesome:large', sourceRepo: 'x/large', fullName: 'a/one', linkRank: 2 },
+    { sourceKey: 'awesome:small', sourceRepo: 'x/small', fullName: 'b/one', linkRank: 1 },
+    { sourceKey: 'awesome:third', sourceRepo: 'x/third', fullName: 'c/one', linkRank: 1 },
+    { sourceKey: 'awesome:large', sourceRepo: 'x/large', fullName: 'a/three', linkRank: 3 },
+  ]);
+  assert.deepEqual(selectAwesomeCandidates(groups, ['seen/repo'], 0), []);
+  // The fifth pick resumes the small list after its duplicate a/one is skipped.
+  assert.equal(selectAwesomeCandidates(groups, ['seen/repo'], 5)[4].fullName, 'b/two');
+  // Even if every link is new, daily metadata is capped by plan.awesomeMetadataBudget <= 10.
+  assert.equal(selectAwesomeCandidates(groups, [], 100).length, 6);
+  assert.equal(selectAwesomeCandidates(groups, ['seen/repo'], 100).length, 5);
 });
 
 test('Trending HTML parser reads repos, descriptions, languages, stars, forks and stars gained', () => {

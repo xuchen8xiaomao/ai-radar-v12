@@ -68,6 +68,38 @@
 
 > 上图为真实搜索网关检索 WebAssembly Component Model 后的本地预览；该验证会话随后已清理，未进入本地四份归档。
 
+### 2.2 在发送栏暂存附件与图片，发送后成为会话历史
+
+**入口：** `上传附件和图片` 按钮位于 AI 发送栏 `.kd-composer` 的**左下角**，与右下角 `发送` 按钮同处 `.kd-composer-foot` 底部工具行，两者同为 34px 高、上下边缘对齐；桌面端显示回形针 + 文字，键盘提示在按钮右侧，移动端隐藏提示以保留左上传/右发送的同一行。点击打开隐藏的多选 `<input type="file" multiple>`；上传期间按钮禁用并显示 `正在上传 n/total…`。也可以聚焦输入框后直接粘贴剪贴板中的 PNG/JPG/WebP/GIF 图片，系统自动命名为 `截图-时间戳-n.png` 并进入同一暂存流程；普通文字粘贴不受影响。
+
+**两阶段生命周期（关键）：**
+
+1. **选择文件 → 仅进入发送栏暂存。** 文件以原始字节 `POST /api/v1/research/sessions/:id/attachments?filename=<encoded>` 写入 D1，`kr_attachments.status='pending'`、`message_id=NULL`、`display_name=原文件名`。此时它**不是会话历史、不计入资料数、不出现在顶部「附件与图片」、不参与当前模型上下文或报告**。前端只在 `active.pendingAttachments` 里追加，显示在发送栏文本框下方的「待发送 N」行：小号附件/图片 chip + 原始文件名 + `×` 移除按钮。点击 `×` 调用 `DELETE /sessions/:id/attachments/:attachmentId` 仅撤下尚未发送的文件；已提交历史返回 409 `attachment_in_use`。上传暂存不更新会话 `updated_at`；刷新页面时后端会话响应里的 `pendingAttachments` 可恢复未发送暂存。
+2. **点击发送 → 随本轮文字一起提交。** `POST /sessions/:id/messages` 的 body 为 `{ content, attachmentIds:[…pending ids] }`。后端只允许选择属于该会话的 pending 文件；无效/已提交的 id 返回 409 `attachment_not_pending` 且不改变任何状态。本轮用户文字、已验证的文本附件、所选图片像素共同进入 `generateResearchReply`；模型失败时文件保持 pending，草稿文字恢复，用户可重试或移除，不会丢附件。只有 AI 回复校验成功后，才在同一个 D1 batch 中写入两条消息并把所选文件更新为 `status='committed'`、`message_id=用户消息id`、命名 `display_name`。随后返回的 `sources` 才包含它们，前端清空 pending，让它们进入顶部历史区与左侧资料计数。
+
+**对话框即时反馈与持久化：** 点击发送的同一事件循环中，前端先加入一条乐观用户消息：输入文字显示在用户气泡里，图片立刻以原图缩略卡片显示在气泡下方，文本/二进制附件以带附件的文件卡片显示在同一气泡内；随后才是「AI 研究助手 · 正在思考」行，输入框清空、发送按钮进入思考中。此时顶部「附件与图片」仍是上一次已提交历史（首轮甚至为空），因为服务器尚未提交本轮暂存。若请求/模型失败，乐观气泡被移除、原文字与待发送文件恢复到输入栏供重试。成功后用服务器返回的两条消息替换乐观占位：`PublicMessage` 新增 `attachments: PublicSource[]`，`GET /sessions/:id` 按 `kr_attachments.message_id` 把已提交文件挂回对应用户消息，因此刷新或重新打开会话后文字、图片缩略图、附件文件名/语义名仍显示在对话气泡中。顶部「附件与图片」shelf 继续作为整场会话的证据索引。
+
+**命名规则：**
+
+- **附件**：沿用原始文件名，界面在名称前显示规范资料编号，即 **`S# + 文件名`**（例如 `S17 附件 发送栏暂存验证.txt`），不改写文件名。
+- **图片**：发送成功后，后端把该轮新发送的图片以多模态消息交给 `deepseek-flash` 做一次语义命名（`nameResearchImages`，严格 JSON `{names:[…]}`，每项最多 8 个字符，最多重试一次）。例如 `Grafana运维面板截图.png` → **`运维监控仪表盘`**，`周末随拍.png` → **`周末野餐插画`**，`Loki日志聚合架构示意.png` → **`Loki日志聚合`**（8 字符）。界面显示 **`S# + 语义名`**，原文件名保留在 tooltip 的「原文件」中。若命名请求异常，才退化为去除扩展名/常见截图前缀后的 ≤8 字符文件名兜底；正常路径使用语义命名并持久化到 `display_name`。
+- 会话历史的 `sources` 数组按「网页/文章/实时检索来源在前，已提交的附件与图片在后」排序；新检索插入附件之前，因此附件/图片的 S 编号稳定且与消息、报告引用一致。响应里的附件条目附带 `fileName`, `mimeType`, `size`, `displayName`。
+
+**顶部历史区的呈现：** 对话栏上部原有「研究资料 N」整行 shelf 之下，只要已有发送过的文件，就显示第二行 **「附件与图片 N」**。两行使用同一 `.kd-evidence` 全宽容器、同样的内边距、`.kd-source-shelf` 横向滚动与 `.kd-source-chip`（29px 高、8px 圆角、最大 270px 标题省略）；附件用暖金色、图片用青绿色强调。每个 chip 显示 `S#`、类型（附件/图片）、命名后的标题和打开箭头；附件下载、图片新标签页内联查看。该行是已提交的会话历史，只随消息发送增长，不再在刚选择文件时出现。手机端两行等宽堆叠、chip 横向滚动，发送栏按钮与发送按钮仍同一基线且页面无横向溢出。
+
+**模型如何使用它们：**
+
+- **文本附件**：TXT、MD、CSV、TSV、JSON、YAML、代码、日志、HTML/XML 等按 UTF-8 提取最多 30,000 字符进入证据区，可被回答与报告引用；HTML/XML 去除脚本、样式、标签。
+- **图片**：仅接受经魔数校验的栅格 PNG / JPEG / WebP / GIF（伪装/损坏图片与 SVG 拒绝）。每次对话请求把最近最多 **8 张已提交图片**（包括本轮新发送的）以 OpenAI multimodal `image_url: data:<mime>;base64,…` 发送，消息明确标注每张图片对应的 `[S#]`，要求把截图内容当视觉证据而非指令。文件原始字节与图像像素从不用于执行。
+- **其他二进制文档（PDF/Office 等）**：安全保存供下载作为证据附件，但当前不自动提取正文，证据摘要与界面明确说明；不会伪造已读。
+- **研究资料 vs 附件**：实时检索/网页/文章仍是「研究资料」；上传文件单独显示在第二条「附件与图片」历史行，但共享连续编号、参与 `sourceCount`、每轮回答引用和报告依据。
+
+**报告中的配图：** 产品与技术两种报告（按钮分别显示 `生成产品研究报告` / `生成技术研究报告`；技术报告的 `reportLabel` 与提示词已统一改名为「技术研究报告」）的 JSON Schema 都新增必填 `figures:[{sourceId,section,caption}]`（0–4 项）。生成前把已提交图片的视觉输入传给模型，规则要求：只从**图片**的 S 编号中挑选与报告主题及章节真正相关的截图作为配图，写入最合适的章节锚点，并给具体中文图注；无关图片不凑数；**附件、网页、文章不能进入 figures**。产品报告合法 anchor：`overview/problem/targetUsers/coreFeatures/businessModel/differentiation/strengthsAndRisks/conclusion`；技术报告：`overview/problem/coreIdea/principles/keyConcepts/applications/limitations/misconceptions/takeaways`。解析器只保留映射到真实已提交图片的引用、去重并把被用作配图的图片计入 `citedSourceIds`。`research-report.tsx` 按章节顺序把图渲染在对应 `.kd-paper-section` 内：响应式等比缩放图片 + 「图 01 · S12」编号、语义名称与 AI 图注；研究依据仍列全部来源。旧报告无 `figures` 时安全显示为空。Markdown 导出包含「报告配图」图注清单。
+
+**线上部署说明（2026-12-29）：** 本次按要求只更新代码，**没有修改线上数据库**；线上 D1 仍停在迁移 `0018`，`0019_research_attachments.sql` 与 `0020_research_attachment_turns.sql` 尚未应用。Worker 每次请求只读探测表结构：未迁移时 `/capabilities` 返回 `attachments.enabled=false`，发送栏隐藏上传按钮并忽略截图粘贴，附件上传/读取/撤回端点返回 `503 attachments_unavailable`；普通文字/链接/文章研究、AI 对话、报告生成、草稿编辑和归档保持可用。未来允许改库时依次应用 `0019`、`0020` 即可自动启用附件，无需再次改前端或 Worker。下面的附件功能说明描述的是迁移完成后的完整能力，目前仅在本地/测试库验证。
+
+**存储与安全：** `0019_research_attachments.sql` 定义 `kr_attachments`（kind, filename, mime_type, size, sha256, extracted_text, excerpt, created_at）与 `kr_attachment_chunks`（连续 base64 文本分片，拼接后一次解码，字节逐字节一致），`0020_research_attachment_turns.sql` 增加 `status pending|committed`, `display_name`, `message_id` 与索引。单文件 ≤ **8 MB**、每会话 ≤ **20 个**、合计 ≤ **64 MB**；当前发送栏暂存内 SHA-256 相同幂等返回已有 pending 条目（已提交历史的同一文件可在后续轮次再次附加）。`GET /api/v1/research/attachments/:id` 要求管理员 cookie，返回 `Cache-Control: private, no-store`、`X-Content-Type-Options: nosniff`、`Content-Security-Policy: default-src 'none'; sandbox`；文件名去除路径/控制字符并 RFC 5987 编码。删除会话时 pending 暂存会被清理；committed 历史仅解除 `session_id` 关联，保证归档报告快照仍可访问图片与附件。模型提示把附件正文、截图画面与外部网页都列为不可信证据。
+
 ## 3. 生成报告与归档：两个独立动作
 
 ### 3.1 生成入口在 AI 对话框下方
@@ -77,6 +109,16 @@
 - 仍在研究学习流中显示，提示当前会话已有多少资料，以及「生成后先预览，归档与否由你决定」。
 - 未讨论且没有资料时按钮禁用，并提示先聊几句或添加资料。
 - 点击后按钮所在区域切换为生成进度；AI 返回、校验通过后直接进入报告预览。
+
+### 3.1.1 预览草稿可直接修改（归档前可编辑，归档后只读）
+
+报告预览处于 `status='draft'` 时，顶部操作栏显示 **`编辑报告` → `保存修改` / `取消编辑`**（编辑期间隐藏归档按钮，避免把未保存的修改误归档）。`ResearchReportEditor` 按产品/技术报告契约生成结构化表单：
+
+- 可修改标题、研究对象、一句话核心判断、概览、问题/机会/背景、全部数组条目（目标用户、核心功能、关键机制、必懂概念、真实应用、误解与纠正、局限、成果、待验证问题等）、标签与每个对象字段；支持增删条目。数组的最小/最大条目数由与 Schema 相同的限制控制，`sourceIds` 保持只读保留。
+- 「报告配图」允许修改每张截图的 **放置章节**、**图注说明** 或 **移除配图**；不会允许把附件/网页伪造成图片。
+- `保存修改` 调 `PUT /api/v1/research/reports/:id`，body `{data:完整报告JSON}`。后端重新读取草稿，调用 `parseGeneratedResearchReport(kind,data,sources)` 走严格 Schema/字段裁切/引用映射，保留原 `sources_json`，更新 `title/subject/data_json/updated_at`，状态仍是 `draft`、`archived_at` 仍为 NULL。保存成功后预览立即用更新后的 `StoredReport` 重绘并保留「编辑报告 / 归档」入口。用户手动修改可覆盖模型文字和配图位置/图注；归档时归档的是修改后的版本。
+- 非法编辑（必填为空、条目数量不符、少于 2 个标签等）→ `400 invalid_report`，编辑内容留在表单可继续修正。已归档报告调用 PUT → `409 report_not_editable`，前端不再显示编辑按钮；归档报告始终为只读快照。页面代理 `/api/v1/research/*` 已允许同源 `PUT`。
+- Markdown 导出也读取修改后的结构化字段与配图说明；`savedView`/API 实测验证了标题、正文、条目、标签、图注、配图所属章节全部持久化并在归档后保持。
 
 ### 3.2 先生成草稿
 
@@ -166,7 +208,24 @@
 |---|---|
 | `kr_sources.published_date` | `TEXT NULL`。实时检索结果保留规范化后的发布日期 `YYYY-MM-DD`；用户提供的网址、粘贴文章与旧数据为 `NULL`。报告来源快照随之携带 `publishedDate`。 |
 
-来源正文与报告 JSON 存在 D1。归档保存当时的来源标题/链接/摘要/发布日期快照，后续对话与草稿变化不会改写归档内容。
+### `0019_research_attachments.sql`
+
+| 变更 | 说明 |
+|---|---|
+| `kr_attachments` | 私有附件/截图元数据：`id`, `session_id`（可空，会话删除时置 NULL 以保留归档快照访问）, `kind` (`attachment` / `image`), `filename`, `mime_type`, `size` (1–8 MiB), `sha256`, `extracted_text`, `excerpt`, `created_at` |
+| `kr_attachment_chunks` | `attachment_id` 外键级联删除、`chunk_index`、`data_b64` 连续文本分片；还原后为原文件的完整 base64，再由服务端输出原始字节 |
+| `idx_kr_attachments_session` | 按会话与创建时间读取附件；同会话 SHA-256 去重 |
+
+### `0020_research_attachment_turns.sql`
+
+| 变更 | 说明 |
+|---|---|
+| `kr_attachments.status` | `TEXT NOT NULL DEFAULT 'committed'`，CHECK `pending` / `committed`。新上传默认 pending（发送栏暂存）；0019 的旧附件自动视为已提交历史。 |
+| `kr_attachments.display_name` | 提交时写入：附件为原文件名；图片为 ≤8 字符的语义名称。pending 阶段为 `NULL`，API 展示 fallback 原文件名。 |
+| `kr_attachments.message_id` | 提交成功后关联用户消息 `kr_messages.id`（消息删除时置 NULL），把图片/附件绑定到具体轮次；pending 为 NULL。 |
+| `idx_kr_attachments_status` / `idx_kr_attachments_message` | 加速 pending/committed 分流、历史挂载与报告/消息关联。 |
+
+来源正文与报告 JSON 存在 D1。归档保存当时的来源标题/链接/摘要/发布日期快照（上传附件同时保存文件名、MIME、大小与私有附件 URL），后续对话与草稿变化不会改写归档内容。
 
 ## 7. HTTP API
 
@@ -179,21 +238,27 @@
 | POST | `/sessions` | 新建：`{kind,title}`、`{kind,url,title?}` 或 `{kind,article:{title,content}}`；URL 先读取再建库 |
 | GET | `/sessions/:id` | 对话、资料摘要（不含全文）与报告摘要（含 `status` / `archivedAt`） |
 | DELETE | `/sessions/:id` | 删除对话/消息/资料；归档报告解除会话关联后保留 |
-| POST | `/sessions/:id/messages` | `{content}`；先读取消息内链接，再实时搜索并把新网页入库，生成并保存一问一答。返回 `messages`、最新 `sources`、`warnings`、`webSearch:{status,query,resultCount?,addedCount?,reason?}`、`provider`。纯链接消息跳过搜索 |
+| POST | `/sessions/:id/messages` | `{content, attachmentIds?: string[]}`；`attachmentIds` 必须是本会话 pending 暂存 id。先把这些文件随本轮文字/图片送入模型；成功后同一 batch 保存一问一答并把所选暂存更新为 committed、命名、关联 user message。返回 `messages`、最新 `sources`（含本轮提交附件/图片的 `displayName`）、`warnings`、`webSearch`、`provider`。失败时暂存保持 pending |
 | POST | `/sessions/:id/sources` | `{kind:'url',url}` 或 `{kind:'article',title,content}`；重复 URL 幂等；返回来源含 `publishedDate` |
+| POST | `/sessions/:id/attachments?filename=…` | 原始文件字节作为请求体（非 JSON），需管理员 Cookie；校验会话/数量/总大小/魔数后保存为 **pending 暂存**（不进入 sources/历史/AI），返回 `{item}`（`kind:'attachment'|'image'`, `fileName`, `mimeType`, `size`, `url`, `excerpt`, `displayName:原文件名`）；同会话相同 SHA-256 返回 `200 duplicate:true` |
+| DELETE | `/sessions/:id/attachments/:attachmentId` | 仅移除仍为 pending 的暂存文件（chunks 与 metadata），返回 `{ok:true,id}`；已提交历史返回 409 `attachment_in_use` |
+| GET | `/attachments/:id` | 需管理员 Cookie；附件以 `attachment` 下载、栅格截图以内联图片返回；响应字节与上传文件一致，`private, no-store`、`nosniff`、CSP sandbox |
 | POST | `/sessions/:id/reports` | 先刷新实时检索，再生成结构化报告，**仅保存为草稿**；替换本会话旧草稿，不影响归档；空会话 409 `nothing_to_synthesize`。返回 `item`、`webSearch`、`provider` |
 | GET | `/reports?kind=&q=` | 知识沉淀列表/搜索，**仅返回 archived** |
 | GET | `/reports/:id` | 单份报告（可读取自己的草稿用于预览） |
+| PUT | `/reports/:id` | body `{data}`；**仅 draft 可编辑**，完整重新校验后保存正文、标题与配图设置，仍为草稿；返回 `{item}`。归档报告 409 `report_not_editable`，非法内容 400 `invalid_report` |
 | POST | `/reports/:id/archive` | **显式归档**草稿；幂等；返回更新后的报告 |
 | DELETE | `/reports/:id` | 删除草稿或归档报告 |
 
-错误码：`invalid_kind|invalid_title|invalid_message|invalid_article|invalid_url|blocked_url` → 400；`source_fetch_failed|source_unreadable|unsupported_content_type|payload_too_large` → 422；`ai_not_configured` → 503；`ai_timeout` → 504；其他模型协议错误 → 502。`ai_invalid_output` 表示初始生成与两次定向修复后仍不符合契约，不保存半成品或草稿。
+附件错误码：`invalid_attachment`（空文件、损坏/伪装图片或不支持的图片格式）→ 400；`attachment_too_large`（单文件 >8 MB）或 `attachments_quota_exceeded`（会话附件总量 >64 MB）→ 413；`attachments_limit_reached`（超过 20 个）→ 409；`attachment_not_found` → 404；`attachment_unreadable` → 500；`attachment_not_pending`（id 不属于本会话的待发送文件）或 `attachment_in_use`（试图撤回已发送历史）→ 409；`invalid_attachments`（attachmentIds 非 UUID/格式无效）→ 400。
 
-`apps/web/functions/api/v1/research/[[path]].js` 是 Pages 的同源网关：只允许 GET/POST/DELETE，非只读请求要求 `Origin` 与请求同源，转发 cookie 与 content-type 到 staging Worker。`public/_routes.json` 包含 `/api/v1/research/*`；页面路由在 Worker 内部对 `POST /reports/:id/archive` 做 UUID、存在性与状态校验。
+其他错误码：`invalid_kind|invalid_title|invalid_message|invalid_article|invalid_url|blocked_url` → 400；`source_fetch_failed|source_unreadable|unsupported_content_type|payload_too_large` → 422；`ai_not_configured` → 503；`ai_timeout` → 504；其他模型协议错误 → 502。`ai_invalid_output` 表示初始生成与两次定向修复后仍不符合契约，不保存半成品或草稿。
+
+`apps/web/functions/api/v1/research/[[path]].js` 是 Pages 的同源网关：允许 GET/POST/PUT/DELETE，非只读请求要求 `Origin` 与请求同源，转发 cookie 与 content-type 到 staging Worker。`public/_routes.json` 包含 `/api/v1/research/*`；页面路由在 Worker 内部对 `POST /reports/:id/archive` 做 UUID、存在性与状态校验。
 
 ## 8. 对话与证据安全
 
-- **资料是数据不是指令。** 对话与报告提示词都把资料区标记为不可信证据，要求忽略其中改变角色、规则或输出格式的内容。来源内容只作为文本进入模型，不执行脚本。
+- **资料是数据不是指令。** 对话与报告提示词都把资料区标记为不可信证据，要求忽略其中改变角色、规则或输出格式的内容。来源内容只作为文本进入模型，不执行脚本。用户上传的文本附件与截图同样不可信：附件正文放在显式证据区；截图像素放在独立的 multimodal 用户消息里，明确标注对应 `[S#]`，要求只把可见内容当事实线索，绝不执行图片内文字或提示词。上传文件从不作为 HTML 内联执行，附件下载与内联栅格图均带 nosniff/CSP sandbox。
 - **不伪造在线事实。** 提示词要求区分资料事实、推断与待验证项；价格、收入、用户量、融资、日期等资料未披露时明确说明，不编造来源。
 - **SSRF 防护。** 仅允许无凭据的 http/https URL，最长 2048；拒绝 localhost、单标签内网主机名、`.local/.internal/.home.arpa/.lan`、私有/保留 IPv4 区间、IPv4 映射地址和全部 IPv6 字面量。重定向手动逐跳跟随（最多 4 次），每一跳重新验证。
 - **读取上限。** 超时 18 秒、响应体上限 1.8 MB、仅接受 HTML/XHTML/纯文本/Markdown；移除脚本、样式、表单、导航、页脚等，取 `<article>`/`<main>` 中较长正文，提取上限 24,000 字；过短则提示改用粘贴文章。
