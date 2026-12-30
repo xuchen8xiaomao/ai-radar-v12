@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent as ReactFocusEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from 'react';
-import { CATEGORY_META, CATEGORY_KEYS, attributeKey, splitSummary, type KnowledgeEntry } from './knowledge';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent as ReactFocusEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type WheelEvent as ReactWheelEvent } from 'react';
+import { CATEGORY_META, CATEGORY_KEYS, attributeKey, splitSummary, type KnowledgeEntry, type KnowledgeTheme, type KnowledgeThemeDimension } from './knowledge';
+import { ThemeFilter } from './theme-filter';
 import {
   TIMELINE_LEAD, TIMELINE_SPEED, buildTimeline, layoutTimeline,
   type Timeline, type TimelineItem, type TimelineMonth, type TimelineViewport,
@@ -8,7 +9,7 @@ import './opening.css';
 
 // The hovering dossier is pinned to the keyword (not to the cursor) so it can be clicked.
 type HoverState = { id: string; left: number; top: number; width: number; via: 'pointer' | 'keyboard' };
-type KgFeed = { status: 'loading' } | { status: 'error' } | { status: 'ready'; entries: KnowledgeEntry[] };
+type KgFeed = { status: 'loading' } | { status: 'error' } | { status: 'ready'; entries: KnowledgeEntry[]; themes: KnowledgeTheme[] };
 const TOOLTIP_HEIGHT = 174;
 const TOOLTIP_MARGIN = 12;
 
@@ -98,7 +99,7 @@ function hoverEntryVisible(hover: HoverState | null, activeId: string | null) {
   return Boolean(hover && !activeId);
 }
 
-function PortalMasthead({ rangeLabel, onReturnToNow }: { rangeLabel: string; onReturnToNow?: () => void }) {
+function PortalMasthead({ rangeLabel, onReturnToNow, themeFilter }: { rangeLabel: string; onReturnToNow?: () => void; themeFilter?: ReactNode }) {
   return <header className="portal-header">
     <section className="portal-hero" aria-labelledby="portal-title">
       <p className="portal-kicker"><i aria-hidden="true"/> A LIVING INDEX OF ARTIFICIAL INTELLIGENCE</p>
@@ -109,6 +110,7 @@ function PortalMasthead({ rangeLabel, onReturnToNow }: { rangeLabel: string; onR
         <ul className="portal-legend" aria-label="时间线分类">
           {CATEGORY_KEYS.map(key => <li key={key} className={`tone-${key}`}><i aria-hidden="true"/>{CATEGORY_META[key].label}<span>{CATEGORY_META[key].en}</span></li>)}
         </ul>
+        {themeFilter}
         {onReturnToNow && <button type="button" className="portal-now" onClick={onReturnToNow} title="时间线回到最新词条所在的当下">
           <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="5.4" stroke="currentColor" strokeWidth="1.2"/><circle cx="8" cy="8" r="1.9" fill="currentColor"/><path d="M8 1.2v1.7M8 13.1v1.7M1.2 8h1.7M13.1 8h1.7" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round"/></svg>
           <span>回到当下</span>
@@ -119,8 +121,13 @@ function PortalMasthead({ rangeLabel, onReturnToNow }: { rangeLabel: string; onR
   </header>;
 }
 
-function KnowledgeOpening({ entries }: { entries: KnowledgeEntry[] }) {
-  const builtTimeline = useMemo(() => buildTimeline(entries)!, [entries]);
+function KnowledgeOpening({ entries, themes }: { entries: KnowledgeEntry[]; themes: KnowledgeTheme[] }) {
+  const [activeThemeId, setActiveThemeId] = useState<string | null>(null);
+  const activeTheme = activeThemeId ? themes.find(theme => theme.id === activeThemeId) ?? null : null;
+  // Filter the source tokens before layout, not the finished animation: month slots, density, relevance links,
+  // range and latest-event origin are all recalculated for the selected theme.
+  const visibleEntries = useMemo(() => activeTheme ? entries.filter(entry => entry.themes.includes(activeTheme.id)) : entries, [entries, activeTheme]);
+  const builtTimeline = useMemo(() => buildTimeline(visibleEntries)!, [visibleEntries]);
   const [viewport, setViewport] = useState<TimelineViewport | null>(null);
   const [hover, setHover] = useState<HoverState | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -169,8 +176,8 @@ function KnowledgeOpening({ entries }: { entries: KnowledgeEntry[] }) {
   const relatedIds = useMemo(() => {
     if (!hoverEntry?.attributes.length) return new Set<string>();
     const topicKeys = new Set(hoverEntry.attributes.map(attributeKey));
-    return new Set(entries.filter(entry => entry.id !== hoverEntry.id && entry.attributes.some(attribute => topicKeys.has(attributeKey(attribute)))).map(entry => entry.id));
-  }, [hoverEntry, entries]);
+    return new Set(visibleEntries.filter(entry => entry.id !== hoverEntry.id && entry.attributes.some(attribute => topicKeys.has(attributeKey(attribute)))).map(entry => entry.id));
+  }, [hoverEntry, visibleEntries]);
   const paused = Boolean(hover || activeEntry);
   pausedRef.current = paused || reducedMotion;
   const state = activeEntry ? 'reading' : dragging ? 'scrubbing' : reducedMotion ? 'reduced' : hover ? 'paused' : 'running';
@@ -466,6 +473,16 @@ function KnowledgeOpening({ entries }: { entries: KnowledgeEntry[] }) {
     positionRef.current = originRef.current;
   };
 
+  const selectTheme = (id: string | null) => {
+    if (id === activeThemeId) return;
+    releaseTooltip();
+    setActiveId(null);
+    setDragging(false);
+    draggingRef.current = false;
+    setTabbable(new Set());
+    setActiveThemeId(id);
+  };
+
   useEffect(() => () => {
     if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
   }, []);
@@ -476,6 +493,11 @@ function KnowledgeOpening({ entries }: { entries: KnowledgeEntry[] }) {
   } as CSSProperties;
   const endYear = months[months.length - 1]?.year ?? timeline.startYear;
   const rangeLabel = timeline.startYear === endYear ? `${endYear}` : `${timeline.startYear}—${endYear}`;
+  const statusLabel = activeEntry ? 'PAUSED · READING' : dragging ? 'DRAGGING · SCRUB' : reducedMotion ? 'REDUCED MOTION' : hover ? 'PAUSED · HOVER' : activeTheme ? 'THEME VIEW · IN MOTION' : 'IN MOTION';
+  const idleDetail = activeTheme ? `仅显示「${activeTheme.name}」· ${visibleEntries.length} 个关键词` : '从当下出发，缓缓回望';
+  const activeEntryThemes = activeEntry
+    ? activeEntry.themes.map(id => themes.find(theme => theme.id === id)).filter((theme): theme is KnowledgeTheme => Boolean(theme))
+    : [];
 
   const cycleProps = {
     items, months, hover, activeId, tabbable, relatedIds, onPointerEnter: pointerEnter, onPointerLeave: pointerLeave,
@@ -484,7 +506,11 @@ function KnowledgeOpening({ entries }: { entries: KnowledgeEntry[] }) {
 
   return <section ref={portalRef} className={`radar-portal radar-timeline-panel${dragging ? ' is-scrubbing' : ''}`} data-state={state} style={portalStyle} aria-label="AI 关键词时间线">
     <div className="portal-ambient" aria-hidden="true"/>
-    <PortalMasthead rangeLabel={rangeLabel} onReturnToNow={returnToNow}/>
+    <PortalMasthead
+      rangeLabel={rangeLabel}
+      onReturnToNow={returnToNow}
+      themeFilter={<ThemeFilter themes={themes} allCount={entries.length} activeThemeId={activeTheme?.id ?? null} onSelectTheme={selectTheme}/>}
+    />
 
     <div className="portal-stage">
       <div className="portal-world" ref={worldRef}>
@@ -500,8 +526,8 @@ function KnowledgeOpening({ entries }: { entries: KnowledgeEntry[] }) {
     <div className="portal-axis-ui">
       <div className="portal-status">
         <span className="portal-status-dot" aria-hidden="true"/>
-        <span className="portal-status-label">{activeEntry ? 'PAUSED · READING' : dragging ? 'DRAGGING · SCRUB' : reducedMotion ? 'REDUCED MOTION' : hover ? 'PAUSED · HOVER' : 'IN MOTION'}</span>
-        <span className="portal-status-detail">{activeEntry ? '沉浸阅读词条' : dragging ? '正在手动拖动时间条' : reducedMotion ? '已关闭自动滚动' : hover ? linkPaths.length ? `白色虚线已串联 ${linkPaths.length} 个同属性词条` : '时间线为你停在这一刻' : '从当下出发，缓缓回望'}</span>
+        <span className="portal-status-label">{statusLabel}</span>
+        <span className="portal-status-detail">{activeEntry ? '沉浸阅读词条' : dragging ? '正在手动拖动时间条' : reducedMotion ? activeTheme ? `已关闭自动滚动 · 仅显示「${activeTheme.name}」` : '已关闭自动滚动' : hover ? linkPaths.length ? `白色虚线已串联 ${linkPaths.length} 个同属性词条` : '时间线为你停在这一刻' : idleDetail}</span>
       </div>
       <p className="portal-axis-hint"><span className="portal-hint-pointer">悬停名字暂停<i aria-hidden="true"/>拖动时间条回望<i aria-hidden="true"/>滚轮跳月<i aria-hidden="true"/> </span><span className="portal-hint-touch">拖动时间条<i aria-hidden="true"/> </span>点击展开词条</p>
       <div
@@ -569,6 +595,13 @@ function KnowledgeOpening({ entries }: { entries: KnowledgeEntry[] }) {
               </ul>
               : <p className="portal-card-no-attrs">暂未设置属性，可在知识图谱管理面板中补充。</p>}
           </div>
+          {activeEntryThemes.length > 0 && <div className="portal-card-section portal-card-theme-memberships">
+            <h3>所属主题<span>THEME LENSES</span></h3>
+            <p className="portal-card-theme-note">一个关键词可以同时属于多个主题；以下为当前编辑分类。</p>
+            <ul className="portal-card-theme-list" aria-label="所属主题">
+              {activeEntryThemes.map(theme => <li key={theme.id} title={theme.description}><i aria-hidden="true"/><span>{theme.name}</span></li>)}
+            </ul>
+          </div>}
         </div>
         <footer className="portal-card-foot">
           <span>AI RADAR · KNOWLEDGE GRAPH</span>
@@ -588,7 +621,19 @@ function isKnowledgeEntry(value: unknown): value is KnowledgeEntry {
     typeof row.appeared_on === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(row.appeared_on) &&
     typeof row.summary === 'string' &&
     typeof row.importance === 'number' && Number.isInteger(row.importance) && row.importance >= 1 && row.importance <= 100 &&
-    Array.isArray(row.attributes) && row.attributes.every(attribute => typeof attribute === 'string');
+    Array.isArray(row.attributes) && row.attributes.every(attribute => typeof attribute === 'string') &&
+    Array.isArray(row.themes) && row.themes.every(theme => typeof theme === 'string');
+}
+
+const THEME_DIMENSIONS = new Set<KnowledgeThemeDimension>(['modality', 'capability', 'system', 'impact']);
+
+function isKnowledgeTheme(value: unknown): value is KnowledgeTheme {
+  if (!value || typeof value !== 'object') return false;
+  const row = value as Record<string, unknown>;
+  return typeof row.id === 'string' && typeof row.name === 'string' && typeof row.en === 'string' && typeof row.description === 'string' &&
+    typeof row.dimension === 'string' && THEME_DIMENSIONS.has(row.dimension as KnowledgeThemeDimension) &&
+    typeof row.position === 'number' && Number.isInteger(row.position) &&
+    typeof row.count === 'number' && Number.isInteger(row.count) && row.count >= 0;
 }
 
 function KnowledgeFeedState({ status, onOpenKnowledge, onRetry }: {
@@ -630,19 +675,23 @@ export function TimelinePanel({ onOpenKnowledge }: { onOpenKnowledge: () => void
   useEffect(() => {
     const controller = new AbortController();
     setFeed({ status: 'loading' });
-    fetch('/api/v1/kg/entries', { signal: controller.signal, cache: 'no-store' })
-      .then(async response => {
-        if (!response.ok) throw new Error('Knowledge graph request failed');
-        const payload = await response.json();
-        if (!Array.isArray(payload?.items) || !payload.items.every(isKnowledgeEntry)) throw new Error('Invalid knowledge graph response');
-        if (!controller.signal.aborted) setFeed({ status: 'ready', entries: payload.items });
+    Promise.all([
+      fetch('/api/v1/kg/entries', { signal: controller.signal, cache: 'no-store' }),
+      fetch('/api/v1/kg/themes', { signal: controller.signal, cache: 'no-store' }),
+    ])
+      .then(async ([entriesResponse, themesResponse]) => {
+        if (!entriesResponse.ok || !themesResponse.ok) throw new Error('Knowledge graph request failed');
+        const [entriesPayload, themesPayload] = await Promise.all([entriesResponse.json(), themesResponse.json()]);
+        if (!Array.isArray(entriesPayload?.items) || !entriesPayload.items.every(isKnowledgeEntry)) throw new Error('Invalid knowledge graph response');
+        if (!Array.isArray(themesPayload?.items) || !themesPayload.items.every(isKnowledgeTheme)) throw new Error('Invalid theme taxonomy response');
+        if (!controller.signal.aborted) setFeed({ status: 'ready', entries: entriesPayload.items, themes: themesPayload.items });
       })
       .catch(() => { if (!controller.signal.aborted) setFeed({ status: 'error' }); });
     return () => controller.abort();
   }, [attempt]);
 
   if (feed.status === 'ready' && feed.entries.length)
-    return <KnowledgeOpening entries={feed.entries}/>;
+    return <KnowledgeOpening entries={feed.entries} themes={feed.themes}/>;
   return <KnowledgeFeedState
     status={feed.status === 'ready' ? 'empty' : feed.status}
     onOpenKnowledge={onOpenKnowledge}

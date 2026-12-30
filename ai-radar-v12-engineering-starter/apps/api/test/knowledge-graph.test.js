@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import worker from '../src/index.ts';
 import { attributeKey } from '../src/knowledge-graph.ts';
+import { parseThemeIds, suggestThemes } from '../src/knowledge-themes.ts';
 
 const SECRET = 'test-knowledge-admin-password-at-least-32-chars';
 const entry = (id, name, category, attributes) => ({
@@ -28,6 +29,18 @@ function fakeReadDb() {
             { entry_id: 'a', attribute_id: 'a1' }, { entry_id: 'a', attribute_id: 'a2' },
             { entry_id: 'b', attribute_id: 'a1' }, { entry_id: 'b', attribute_id: 'a2' },
             { entry_id: 'c', attribute_id: 'a1' },
+          ] };
+          if (sql.includes('FROM kg_entry_themes')) return { results: [
+            { entry_id: 'a', theme_id: 'foundation' }, { entry_id: 'a', theme_id: 'language' },
+            { entry_id: 'b', theme_id: 'reasoning' }, { entry_id: 'b', theme_id: 'foundation' },
+            { entry_id: 'c', theme_id: 'agents' }, { entry_id: 'd', theme_id: 'skills' }, { entry_id: 'd', theme_id: 'agents' },
+          ] };
+          if (sql.includes('FROM kg_themes')) return { results: [
+            { id: 'language', name: '语言与文本', en: 'LANGUAGE & TEXT', description: '语言', dimension: 'modality', position: 10, count: 1 },
+            { id: 'reasoning', name: '推理与规划', en: 'REASONING & PLANNING', description: '推理', dimension: 'capability', position: 80, count: 1 },
+            { id: 'foundation', name: '基座模型与架构', en: 'FOUNDATION MODELS & ARCHITECTURE', description: '模型', dimension: 'system', position: 100, count: 2 },
+            { id: 'agents', name: '智能体与多智能体', en: 'AGENTS & MULTI-AGENT', description: '智能体', dimension: 'system', position: 110, count: 2 },
+            { id: 'skills', name: '技能、工具与协议', en: 'SKILLS, TOOLS & PROTOCOLS', description: '技能', dimension: 'system', position: 120, count: 1 },
           ] };
           if (sql.includes('GROUP BY a.id')) return { results: [
             { id: 'a1', name: 'OpenAI', key: 'openai', count: 3 }, { id: 'a2', name: 'Reasoning', key: 'reasoning', count: 2 },
@@ -60,6 +73,7 @@ test('public KG reads are shaped and can filter by category and multiple attribu
   const payload = await response.json();
   assert.deepEqual(payload.items.map(item => item.name), ['GPT-5', 'o1']);
   assert.deepEqual(payload.items[0].attributes, ['OpenAI', 'Reasoning']);
+  assert.deepEqual(payload.items[0].themes, ['language', 'foundation']);
   assert.equal(payload.items[0].importance, 50);
   assert.equal(response.headers.get('cache-control'), 'no-store');
   const invalid = await worker.fetch(new Request('https://worker.example/api/v1/kg/entries?category=invalid'), { DB });
@@ -72,6 +86,34 @@ test('public attribute vocabulary includes usage counts', async () => {
   assert.deepEqual(await response.json(), { items: [
     { id: 'a1', name: 'OpenAI', key: 'openai', count: 3 }, { id: 'a2', name: 'Reasoning', key: 'reasoning', count: 2 },
   ] });
+});
+
+test('timeline themes are a public vocabulary with entry counts; entries filter by exact theme membership with OR for repeats', async () => {
+  const themes = await worker.fetch(new Request('https://worker.example/api/v1/kg/themes'), { DB: fakeReadDb() });
+  assert.equal(themes.status, 200);
+  const vocabulary = (await themes.json()).items;
+  assert.equal(vocabulary.length, 5);
+  assert.equal(typeof vocabulary.find(theme => theme.id === 'agents').count, 'number');
+  assert.equal(vocabulary.find(theme => theme.id === 'agents').count, 2);
+
+  const one = await worker.fetch(new Request('https://worker.example/api/v1/kg/entries?theme=foundation'), { DB: fakeReadDb() });
+  assert.deepEqual((await one.json()).items.map(item => item.name), ['GPT-5', 'o1']);
+  const union = await worker.fetch(new Request('https://worker.example/api/v1/kg/entries?theme=foundation&theme=skills'), { DB: fakeReadDb() });
+  assert.deepEqual((await union.json()).items.map(item => item.name), ['GPT-5', 'o1', 'MCP']);
+  const invalid = await worker.fetch(new Request('https://worker.example/api/v1/kg/entries?theme=not-a-theme'), { DB: fakeReadDb() });
+  assert.equal(invalid.status, 400);
+  assert.deepEqual(await invalid.json(), { error: 'invalid_theme' });
+});
+
+test('new entries get deterministic multi-label theme suggestions; explicit editorial lists are validated', () => {
+  assert.deepEqual(suggestThemes({ name: 'Vidu视频生成模型', attributes: ['Text-to-Video', 'Open Source'] }), ['vision', 'generation']);
+  assert.deepEqual(suggestThemes({ name: '新式智能体编排器', attributes: ['Agents', 'Enterprise Agents', 'Memory'] }), ['agents', 'knowledge', 'industry']);
+  assert.deepEqual(suggestThemes({ name: 'GPT-5', attributes: [] }), ['language', 'reasoning', 'foundation'], 'curated seed decisions win for known canonical names');
+  assert.deepEqual(suggestThemes({ name: 'Untyped实验条目', attributes: [] }), [], 'no misleading forced topic without a trustworthy signal');
+  assert.deepEqual(parseThemeIds(['industry', 'agents', 'agents']), ['agents', 'industry']);
+  assert.deepEqual(parseThemeIds([]), []);
+  assert.equal(parseThemeIds(['unknown']), null);
+  assert.equal(parseThemeIds('agents'), null);
 });
 
 test('KG login sets an HttpOnly secure session and rejects wrong passwords', async () => {
@@ -114,6 +156,11 @@ test('anonymous and invalid KG writes are rejected before touching D1', async ()
     assert.equal(response.status, 400);
     assert.deepEqual(await response.json(), { error });
   }
+  const invalidThemes = await worker.fetch(new Request('https://worker.example/api/v1/kg/entries', {
+    method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ ...payload, themes: ['not-a-theme'] }),
+  }), env);
+  assert.equal(invalidThemes.status, 400);
+  assert.deepEqual(await invalidThemes.json(), { error: 'invalid_themes' });
   const noDb = await worker.fetch(new Request('https://worker.example/api/v1/kg/entries'), {});
   assert.equal(noDb.status, 503);
 });

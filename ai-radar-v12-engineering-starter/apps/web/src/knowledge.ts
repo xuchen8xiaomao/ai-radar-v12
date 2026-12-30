@@ -9,6 +9,8 @@ export type KnowledgeEntry = {
   /** Editorial importance, integer 1–100. 50 is the regular baseline used by legacy entries. */
   importance: number;
   attributes: string[];
+  /** Editorial theme ids. Many-to-many: one keyword may belong to several themes across dimensions. */
+  themes: string[];
   created_at?: string;
   updated_at?: string;
 };
@@ -46,6 +48,19 @@ export type KnowledgeAttribute = {
   id: string;
   name: string;
   key: string;
+  count: number;
+};
+
+export type KnowledgeThemeDimension = 'modality' | 'capability' | 'system' | 'impact';
+
+/** A canonical, counted theme returned by GET /api/v1/kg/themes. */
+export type KnowledgeTheme = {
+  id: string;
+  name: string;
+  en: string;
+  description: string;
+  dimension: KnowledgeThemeDimension;
+  position: number;
   count: number;
 };
 

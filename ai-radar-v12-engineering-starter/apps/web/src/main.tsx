@@ -1,12 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import type { AcademyDestination } from './academy/academy-content';
 import './mono.css';
+import './feature-return.css';
 import { KnowledgeDeposit, depositLocationFromParams } from './knowledge-deposit';
 import type { DepositPanel } from './knowledge-deposit';
 import type { ResearchKind } from './research';
 import { KnowledgePanel } from './knowledge-panel';
 import { TimelinePanel } from './opening';
 import { Signal,Theme,Mark } from './visuals';
+
+// 首屏（沙丘AI学院）独立分包、按需加载；其它四个资讯页面不下载 Three.js 场景代码。
+const DuneAcademyLanding = lazy(() => import('./academy/DuneAcademyLanding'));
 
 type Article = {
   id: string;
@@ -46,6 +51,7 @@ const sourceName = (id: string) =>
 const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' });
 
 const panelPaths = {
+  academy: '/#radar-academy',
   timeline: '/#radar-timeline',
   overview: '/#radar-report',
   deposit: '/#radar-deposit?panel=study&kind=product',
@@ -56,6 +62,8 @@ type AppRoute = { view: RadarView; panel: DepositPanel; kind: ResearchKind };
 
 function currentRoute(): AppRoute {
   const { pathname, hash } = window.location;
+  // 默认首屏为独立的“沙丘AI学院”场景；原时间线仍可通过顶部导航或旧的 #intro / #radar-timeline 进入。
+  if (hash === '#radar-academy' || hash === '#academy' || (pathname === '/' && !hash)) return { view: 'academy', panel: 'study', kind: 'product' };
   if (hash === '#radar-timeline') return { view: 'timeline', panel: 'study', kind: 'product' };
   if (hash === '#radar-report') return { view: 'overview', panel: 'study', kind: 'product' };
   if (hash === '#radar-knowledge') return { view: 'knowledge', panel: 'study', kind: 'product' };
@@ -63,8 +71,8 @@ function currentRoute(): AppRoute {
     const location = depositLocationFromParams(new URLSearchParams(hash.split('?')[1] ?? ''));
     return { view: 'deposit', panel: location.panel, kind: location.kind };
   }
-  // The timeline is a regular panel inside the app shell and the default landing view.
-  if (hash === '#intro' || (pathname === '/' && !hash)) return { view: 'timeline', panel: 'study', kind: 'product' };
+  // 旧入口 #intro 仍指向时间线；根路径无 hash 的默认首屏已在上面交给 academy。
+  if (hash === '#intro') return { view: 'timeline', panel: 'study', kind: 'product' };
   return { view: 'overview', panel: 'study', kind: 'product' };
 }
 
@@ -146,6 +154,8 @@ function App() {
   }
 
   useEffect(() => {
+    // 首屏只加载独立场景；进入任一资讯页面时才请求文章接口。
+    if (activeView === 'academy') return;
     const controller = new AbortController();
     async function load() {
       try {
@@ -165,14 +175,16 @@ function App() {
     }
     void load();
     return () => controller.abort();
-  }, [attempt, selectedSources]);
+  }, [activeView, attempt, selectedSources]);
 
   useEffect(() => {
+    if (activeView === 'academy') return;
     const refreshTimer = window.setInterval(() => setAttempt(value => value + 1), 5 * 60 * 1000);
     return () => window.clearInterval(refreshTimer);
-  }, []);
+  }, [activeView]);
 
   useEffect(() => {
+    if (activeView === 'academy') return;
     const controller = new AbortController();
     async function loadSources() {
       try {
@@ -188,7 +200,7 @@ function App() {
     }
     void loadSources();
     return () => controller.abort();
-  }, [attempt]);
+  }, [activeView, attempt]);
 
   const sourceRows = sources.status === 'ready' ? sources.items : [];
   const names = new Map(sourceRows.map(source => [source.id, source.name]));
@@ -212,16 +224,38 @@ function App() {
   }
   const rankedSources = [...sourceCounts].sort((a, b) => b[1] - a[1]);
 
-  return <div><Theme/>
+  if (activeView === 'academy') {
+    return <Suspense fallback={
+      <div className="dune-academy">
+        <div className="academy-boot"><span className="loader-orb" aria-hidden="true" /><p>正在进入沙丘AI学院…</p></div>
+      </div>
+    }>
+      <DuneAcademyLanding onNavigate={(destination: AcademyDestination, options?: { kind?: 'product' | 'technology' }) => {
+        // 产品研究 / 技术研究 hotspot → 知识沉淀 with the matching research kind preselected.
+        if (destination === 'deposit') { openDeposit('study', options?.kind ?? route.kind); return; }
+        openView(destination);
+      }} />
+    </Suspense>;
+  }
+
+  return <div>
     <div className="app-shell radar-report">
     <aside className="sidebar">
-      <div className="brand"><Mark/><div><strong>AI RADAR</strong></div></div>
+      <a className="brand" href={panelPaths.academy} aria-label="返回沙丘AI学院首屏" onClick={event => { event.preventDefault(); openView('academy'); }}><Mark/><div><strong>AI RADAR</strong></div></a>
       <nav className="main-nav" aria-label="资讯视图">
         <button type="button" className={activeView === 'timeline' ? 'nav-item active' : 'nav-item'} aria-pressed={activeView === 'timeline'} onClick={() => openView('timeline')}>时间线</button>
         <button type="button" className={activeView === 'overview' ? 'nav-item active' : 'nav-item'} aria-pressed={activeView === 'overview'} onClick={() => openView('overview')}>情报总览</button>
         <button type="button" className={activeView === 'deposit' ? 'nav-item active' : 'nav-item'} aria-pressed={activeView === 'deposit'} onClick={() => openView('deposit')}>知识沉淀</button>
         <button type="button" className={activeView === 'knowledge' ? 'nav-item active' : 'nav-item'} aria-pressed={activeView === 'knowledge'} onClick={() => openView('knowledge')}>知识图谱</button>
       </nav>
+      {/* Always present on all four feature pages, including every deposit sub-panel. */}
+      <div className="feature-header-actions">
+        <Theme/>
+        <button type="button" className="scene-return" onClick={() => openView('academy')} title="回到沙丘AI学院室内模型场景">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true"><path d="M12 3 3 7.8 12 12.6l9-4.8L12 3Z"/><path d="m3 12 9 4.8 9-4.8M3 16.2l9 4.8 9-4.8"/></svg>
+          <span>返回模型场景</span>
+        </button>
+      </div>
     </aside>
 
     <main className="main-area">

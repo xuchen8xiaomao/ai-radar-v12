@@ -1,0 +1,2487 @@
+[
+  {
+    "name": "GAN生成对抗网络",
+    "category": "technology",
+    "appeared_on": "2014-06-10",
+    "importance": 86,
+    "summary": "由生成器与判别器进行极小极大博弈的生成模型：生成器伪造样本，判别器辨别真伪，二者在对抗中共同提升。GAN 让高保真图像合成进入深度学习时代，也留下模式崩塌与训练不稳定等经典难题。",
+    "attributes": [
+      "Generative Models",
+      "Adversarial Training",
+      "Image Generation"
+    ],
+    "themes": [
+      "generation",
+      "vision"
+    ],
+    "source_url": "https://arxiv.org/abs/1406.2661"
+  },
+  {
+    "name": "VAE变分自编码器",
+    "category": "technology",
+    "appeared_on": "2013-12-20",
+    "importance": 80,
+    "summary": "用编码器把数据映射为潜变量分布、再由解码器重建的概率生成模型。它把变分推断与神经网络结合，为表示学习、图像生成以及视频 VAE 的潜在空间设计奠定基础。",
+    "attributes": [
+      "Generative Models",
+      "Latent Space",
+      "Variational Inference"
+    ],
+    "themes": [
+      "generation",
+      "vision",
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/1312.6114"
+  },
+  {
+    "name": "VQ-VAE向量量化变分自编码器",
+    "category": "technology",
+    "appeared_on": "2017-11-02",
+    "importance": 72,
+    "summary": "用离散码本对潜变量做向量量化，并通过直通估计训练的自编码器。离散潜表示缓解了后验坍塌，成为高质量图像生成、神经音频编解码与自回归视觉生成的重要基础。",
+    "attributes": [
+      "Generative Models",
+      "Vector Quantization",
+      "Latent Space",
+      "Neural Codec"
+    ],
+    "themes": [
+      "generation",
+      "vision",
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/1711.00937"
+  },
+  {
+    "name": "VQGAN向量量化生成对抗网络",
+    "category": "technology",
+    "appeared_on": "2020-12-17",
+    "importance": 71,
+    "summary": "把 VQ-VAE 的离散视觉 token 与 GAN 的感知对抗损失结合，再用自回归 Transformer 建模 token 分布。它证明了离散 token 可以生成高分辨率图像，启发了后续多模态统一 token 路线。",
+    "attributes": [
+      "Generative Models",
+      "Vector Quantization",
+      "Transformer",
+      "Image Generation"
+    ],
+    "themes": [
+      "generation",
+      "vision"
+    ],
+    "source_url": "https://arxiv.org/abs/2012.09841"
+  },
+  {
+    "name": "Diffusion Models扩散模型",
+    "category": "technology",
+    "appeared_on": "2015-03-12",
+    "importance": 90,
+    "summary": "通过逐步加噪将数据分布变为简单噪声，再学习反向去噪的一类概率生成模型。它从非平衡热力学思想出发，已成为图像、视频、音频与三维内容生成的主流范式。",
+    "attributes": [
+      "Generative Models",
+      "Diffusion",
+      "Foundation Models"
+    ],
+    "themes": [
+      "generation",
+      "vision"
+    ],
+    "source_url": "https://arxiv.org/abs/1503.03585"
+  },
+  {
+    "name": "DDPM去噪扩散概率模型",
+    "category": "technology",
+    "appeared_on": "2020-06-19",
+    "importance": 82,
+    "summary": "Denoising Diffusion Probabilistic Models 将扩散训练简化为预测噪声的变分目标，以固定马尔可夫前向过程实现高质量图像合成。它重新点燃扩散模型研究，是 Stable Diffusion 等系统的重要前身。",
+    "attributes": [
+      "Diffusion",
+      "Image Generation",
+      "Generative Models"
+    ],
+    "themes": [
+      "generation",
+      "vision"
+    ],
+    "source_url": "https://arxiv.org/abs/2006.11239"
+  },
+  {
+    "name": "Normalizing Flows归一化流",
+    "category": "technology",
+    "appeared_on": "2015-05-21",
+    "importance": 68,
+    "summary": "用一系列可逆且易于计算雅可比行列式的变换，把简单基分布映射为复杂数据分布的生成模型。它能精确计算似然并做可逆编码，常用于密度估计、变分推断与生成建模。",
+    "attributes": [
+      "Generative Models",
+      "Probability",
+      "Invertible Networks"
+    ],
+    "themes": [
+      "generation"
+    ],
+    "source_url": "https://arxiv.org/abs/1505.05770"
+  },
+  {
+    "name": "Flow Matching流匹配",
+    "category": "technology",
+    "appeared_on": "2022-10-06",
+    "importance": 76,
+    "summary": "把生成过程建模为从噪声到数据的连续概率流，并直接回归与指定向量场匹配的目标。相比扩散训练更直接、路径更直，已成为图像和视频生成的重要新范式。",
+    "attributes": [
+      "Generative Models",
+      "Diffusion",
+      "Continuous Normalizing Flows"
+    ],
+    "themes": [
+      "generation",
+      "vision"
+    ],
+    "source_url": "https://arxiv.org/abs/2210.02747"
+  },
+  {
+    "name": "Rectified Flow修正流",
+    "category": "technology",
+    "appeared_on": "2022-09-07",
+    "importance": 69,
+    "summary": "通过学习连接噪声与数据分布的直线化常微分方程路径，使生成采样可以用更少步数完成。它把最优传输思想与流生成结合，是 SD3、FLUX 等现代图像生成模型的关键技术基础。",
+    "attributes": [
+      "Generative Models",
+      "Flow Matching",
+      "Image Generation"
+    ],
+    "themes": [
+      "generation",
+      "vision"
+    ],
+    "source_url": "https://arxiv.org/abs/2209.03003"
+  },
+  {
+    "name": "Classifier-Free Guidance无分类器引导",
+    "category": "technology",
+    "appeared_on": "2022-07-26",
+    "importance": 74,
+    "summary": "不额外训练分类器，而在同一扩散模型中联合训练条件与无条件预测，并按引导权重外推条件方向。它显著提升文本到图像生成与提示词遵循能力，几乎是现代扩散生成器的标准配置。",
+    "attributes": [
+      "Diffusion",
+      "Image Generation",
+      "Guidance"
+    ],
+    "themes": [
+      "generation",
+      "vision"
+    ],
+    "source_url": "https://arxiv.org/abs/2207.12598"
+  },
+  {
+    "name": "Latent Diffusion潜在扩散模型",
+    "category": "technology",
+    "appeared_on": "2021-12-20",
+    "importance": 83,
+    "summary": "先用自编码器把像素压到感知上等价的潜在空间，再在潜空间执行扩散去噪，最后解码回图像。它大幅降低高分辨率图像生成算力，是 Stable Diffusion 的核心架构。",
+    "attributes": [
+      "Diffusion",
+      "Latent Space",
+      "Image Generation"
+    ],
+    "themes": [
+      "generation",
+      "vision",
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/2112.10752"
+  },
+  {
+    "name": "ControlNet可控生成网络",
+    "category": "technology",
+    "appeared_on": "2023-02-10",
+    "importance": 75,
+    "summary": "在预训练文本到图像扩散模型旁路增加可训练的条件控制分支，通过零初始化卷积保留原模型能力。用户可用边缘、深度、姿态、分割图等条件精确控制构图与空间结构。",
+    "attributes": [
+      "Diffusion",
+      "Image Generation",
+      "Controllability",
+      "Conditioning"
+    ],
+    "themes": [
+      "generation",
+      "vision"
+    ],
+    "source_url": "https://arxiv.org/abs/2302.05543"
+  },
+  {
+    "name": "DreamBooth个性化生成",
+    "category": "technology",
+    "appeared_on": "2022-08-25",
+    "importance": 70,
+    "summary": "给定某个主体或风格的少量参考图，通过特殊标识符微调扩散模型，使其在新语境中仍能忠实复现该主体。它推动了少样本个性化图像生成，也引发肖像、风格版权与深度伪造讨论。",
+    "attributes": [
+      "Diffusion",
+      "Personalization",
+      "Fine-tuning",
+      "Image Generation"
+    ],
+    "themes": [
+      "generation",
+      "vision",
+      "training"
+    ],
+    "source_url": "https://arxiv.org/abs/2208.12242"
+  },
+  {
+    "name": "Stable Diffusion稳定扩散模型",
+    "category": "product",
+    "appeared_on": "2022-08-22",
+    "importance": 86,
+    "summary": "Stability AI 与学术伙伴发布的开源潜在扩散文生图模型家族，将 CLIP 文本编码器与潜空间去噪结合并在大规模图文对上训练。开放权重使消费级显卡本地生成与社区微调生态迅速爆发。",
+    "attributes": [
+      "Stability AI",
+      "Diffusion",
+      "Open Weights",
+      "Image Generation",
+      "Text-to-Image"
+    ],
+    "themes": [
+      "vision",
+      "generation",
+      "foundation"
+    ]
+  },
+  {
+    "name": "Midjourney",
+    "category": "product",
+    "appeared_on": "2022-07-12",
+    "importance": 78,
+    "summary": "以云端 Discord 与网页服务交付的闭源文生图产品，以审美风格、光影质感与提示词表现力著称。它把高质量图像生成封装为低门槛创作工具，是消费级生成式媒体商业化的重要代表。",
+    "attributes": [
+      "Diffusion",
+      "Image Generation",
+      "Text-to-Image",
+      "Generative Media"
+    ],
+    "themes": [
+      "vision",
+      "generation"
+    ]
+  },
+  {
+    "name": "DALL-E 3",
+    "category": "product",
+    "appeared_on": "2023-09-20",
+    "importance": 77,
+    "summary": "OpenAI 的文生图模型，重点提升了长提示词遵循、图中文字渲染以及与 ChatGPT 的自然语言协作。它通过自动改写提示词降低创作门槛，并把图像生成融入对话式多模态工作流。",
+    "attributes": [
+      "OpenAI",
+      "Diffusion",
+      "Image Generation",
+      "Text-to-Image",
+      "Multimodal"
+    ],
+    "themes": [
+      "vision",
+      "generation",
+      "foundation"
+    ]
+  },
+  {
+    "name": "FLUX.1",
+    "category": "product",
+    "appeared_on": "2024-08-01",
+    "importance": 77,
+    "summary": "Black Forest Labs 推出的文生图模型系列，采用流匹配与修正流路线的大规模 Transformer 架构，提供 Pro、Dev、Schnell 等版本。其开放权重版本迅速进入 ComfyUI 等本地创作生态。",
+    "attributes": [
+      "Diffusion",
+      "Flow Matching",
+      "Transformer",
+      "Open Weights",
+      "Image Generation"
+    ],
+    "themes": [
+      "vision",
+      "generation",
+      "foundation"
+    ]
+  },
+  {
+    "name": "Imagen 3",
+    "category": "product",
+    "appeared_on": "2024-05-14",
+    "importance": 72,
+    "summary": "Google DeepMind 的文本到图像模型，强调更高的细节保真、光照质感、文字渲染与更少的干扰伪影。它接入 Gemini、Vertex AI 等产品，是企业与创作者使用 Google 图像生成能力的重要入口。",
+    "attributes": [
+      "Google DeepMind",
+      "Diffusion",
+      "Image Generation",
+      "Text-to-Image"
+    ],
+    "themes": [
+      "vision",
+      "generation",
+      "foundation"
+    ]
+  },
+  {
+    "name": "Stable Video Diffusion",
+    "category": "product",
+    "appeared_on": "2023-11-21",
+    "importance": 70,
+    "summary": "Stability AI 基于图像生成模型扩展的视频生成基础模型，将图像先验迁移到多帧潜空间扩散，可进行图生视频与多视角合成。它以便于研究许可的开放权重推动视频生成社区实验。",
+    "attributes": [
+      "Diffusion",
+      "Video Generation",
+      "Open Weights",
+      "Image-to-Video"
+    ],
+    "themes": [
+      "vision",
+      "generation",
+      "foundation"
+    ]
+  },
+  {
+    "name": "Runway Gen-3 Alpha",
+    "category": "product",
+    "appeared_on": "2024-06-17",
+    "importance": 67,
+    "summary": "Runway 推出的新一代视频生成基础模型，使用更精细的时空注意力与多阶段训练，面向文生视频、图生视频和可控镜头运动。它集成在 Runway 创作套件中，服务影视、广告与视觉特效工作流。",
+    "attributes": [
+      "Video Generation",
+      "Text-to-Video",
+      "Generative Media"
+    ],
+    "themes": [
+      "vision",
+      "generation"
+    ]
+  },
+  {
+    "name": "Luma Dream Machine",
+    "category": "product",
+    "appeared_on": "2024-06-12",
+    "importance": 66,
+    "summary": "Luma AI 推出的云端文生视频与图生视频产品，基于多模态 Transformer 直接在视频数据上训练，强调物理一致的运动与镜头表现。它通过网页向创作者提供快速生成短片能力，推动视频模型进入大众创作。",
+    "attributes": [
+      "Video Generation",
+      "Text-to-Video",
+      "Multimodal",
+      "Generative Media"
+    ],
+    "themes": [
+      "vision",
+      "generation"
+    ]
+  },
+  {
+    "name": "Kling可灵",
+    "category": "product",
+    "appeared_on": "2024-06-06",
+    "importance": 73,
+    "summary": "快手推出的视频生成大模型与创作平台，支持文生视频、图生视频、首尾帧控制与物理模拟，擅长生成较长且运动自然的高清片段。它标志着中国厂商在大规模视频生成产品化上的重要竞争。",
+    "attributes": [
+      "Video Generation",
+      "Text-to-Video",
+      "Generative Media",
+      "China"
+    ],
+    "themes": [
+      "vision",
+      "generation"
+    ]
+  },
+  {
+    "name": "Wan 2.1",
+    "category": "product",
+    "appeared_on": "2025-02-25",
+    "importance": 72,
+    "summary": "阿里巴巴通义万相开源的视频生成模型系列，采用视频 VAE、Diffusion Transformer 与流匹配训练，覆盖文生视频、图生视频、视频编辑及消费级 GPU 推理版本。它推动高质量视频生成走向开放权重生态。",
+    "attributes": [
+      "Alibaba",
+      "Diffusion",
+      "Video Generation",
+      "Open Weights",
+      "Flow Matching"
+    ],
+    "themes": [
+      "vision",
+      "generation",
+      "foundation"
+    ]
+  },
+  {
+    "name": "HunyuanVideo混元视频生成模型",
+    "category": "product",
+    "appeared_on": "2024-12-03",
+    "importance": 72,
+    "summary": "腾讯混元开源的大规模视频生成模型，采用统一 Diffusion Transformer 与高压缩三维 VAE，在运动质量、镜头切换和文本对齐上表现突出。开放权重及推理代码降低了高质量视频生成的研究与创作门槛。",
+    "attributes": [
+      "Tencent",
+      "Diffusion",
+      "Video Generation",
+      "Open Weights",
+      "Transformer"
+    ],
+    "themes": [
+      "vision",
+      "generation",
+      "foundation"
+    ]
+  },
+  {
+    "name": "Veo",
+    "category": "product",
+    "appeared_on": "2024-05-14",
+    "importance": 72,
+    "summary": "Google DeepMind 的视频生成模型家族，可依据文本或图像生成带原生音频的高质量短视频，并逐步集成到 Gemini、Flow 与 YouTube 创作工具。它强调物理真实、镜头控制与音画同步，是 Google 生成式媒体基础设施的核心。",
+    "attributes": [
+      "Google DeepMind",
+      "Video Generation",
+      "Text-to-Video",
+      "Multimodal",
+      "Foundation Models"
+    ],
+    "themes": [
+      "vision",
+      "generation",
+      "foundation"
+    ]
+  },
+  {
+    "name": "CLIP对比语言图像预训练",
+    "category": "product",
+    "appeared_on": "2021-02-26",
+    "importance": 86,
+    "summary": "OpenAI 的对比语言—图像预训练模型，在四亿图文对上用双塔编码器对齐图像与文本表示，从而以自然语言零样本完成图像分类与检索。它成为视觉语言模型、文生图条件编码和多模态检索的共同基础。",
+    "attributes": [
+      "OpenAI",
+      "Multimodal",
+      "Contrastive Learning",
+      "Vision-Language",
+      "Zero-shot",
+      "Foundation Models"
+    ],
+    "themes": [
+      "multimodal",
+      "perception",
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/2103.00020"
+  },
+  {
+    "name": "Flamingo视觉语言模型",
+    "category": "product",
+    "appeared_on": "2022-04-29",
+    "importance": 75,
+    "summary": "DeepMind 提出的少样本多模态大模型，通过门控交叉注意力把冻结的视觉编码器接入语言模型，使交错的图像、视频与文本序列可被统一建模。它在少样本视觉问答、描述与分类上表现突出，开启视觉语言大模型竞争。",
+    "attributes": [
+      "Google DeepMind",
+      "Multimodal",
+      "Vision-Language",
+      "Foundation Models",
+      "Few-shot"
+    ],
+    "themes": [
+      "multimodal",
+      "perception",
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/2204.14198"
+  },
+  {
+    "name": "BLIP-2视觉语言预训练模型",
+    "category": "product",
+    "appeared_on": "2023-01-30",
+    "importance": 72,
+    "summary": "提出 Q-Former 轻量查询转换器，桥接冻结的图像编码器与冻结的大语言模型，仅训练少量参数即可完成图像描述、视觉问答与指令跟随。它展示了模块化、高效构建多模态大模型的一条重要路线。",
+    "attributes": [
+      "Salesforce",
+      "Multimodal",
+      "Vision-Language",
+      "Parameter-Efficient",
+      "Foundation Models"
+    ],
+    "themes": [
+      "multimodal",
+      "perception",
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/2301.12597"
+  },
+  {
+    "name": "LLaVA多模态大模型",
+    "category": "product",
+    "appeared_on": "2023-04-17",
+    "importance": 78,
+    "summary": "Large Language-and-Vision Assistant 通过简单线性投影把视觉编码器特征映射到语言模型词空间，并用 GPT-4 生成的多模态指令数据进行端到端指令微调。它开源了模型与数据，成为视觉指令跟随研究的通用基线。",
+    "attributes": [
+      "Multimodal",
+      "Vision-Language",
+      "Instruction Tuning",
+      "Open Source",
+      "Foundation Models"
+    ],
+    "themes": [
+      "multimodal",
+      "perception",
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/2304.08485"
+  },
+  {
+    "name": "Qwen-VL视觉语言模型",
+    "category": "product",
+    "appeared_on": "2023-08-24",
+    "importance": 73,
+    "summary": "通义千问系列的多模态视觉语言模型，以图像编码器、跨模态适配器与语言模型组成端到端架构，支持视觉问答、目标定位框、文档理解与中文多模态任务。其开放权重和后续迭代推动了中文视觉语言生态。",
+    "attributes": [
+      "Alibaba",
+      "Multimodal",
+      "Vision-Language",
+      "Open Weights",
+      "Foundation Models"
+    ],
+    "themes": [
+      "multimodal",
+      "perception",
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/2308.12966"
+  },
+  {
+    "name": "Whisper语音识别模型",
+    "category": "product",
+    "appeared_on": "2022-09-21",
+    "importance": 83,
+    "summary": "OpenAI 开源的大规模弱监督语音识别模型，用约六十八万小时多语种音频—文本对训练编码器—解码器 Transformer，统一多语言转写、翻译与语言识别。它极强的零样本鲁棒性成为语音处理的重要基础模型。",
+    "attributes": [
+      "OpenAI",
+      "Speech Recognition",
+      "Multimodal",
+      "Open Weights",
+      "Foundation Models"
+    ],
+    "themes": [
+      "multimodal",
+      "perception",
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/2212.04356"
+  },
+  {
+    "name": "wav2vec 2.0语音表征模型",
+    "category": "product",
+    "appeared_on": "2020-06-20",
+    "importance": 73,
+    "summary": "Meta 提出的自监督语音预训练模型，通过掩码潜在表示预测与对比学习，从无标注语音中学习通用声学表征，仅需少量转写即可微调出高精度识别系统。它开创了语音基础模型的自监督路线。",
+    "attributes": [
+      "Meta",
+      "Speech Recognition",
+      "Self-supervised Learning",
+      "Open Weights",
+      "Foundation Models"
+    ],
+    "themes": [
+      "multimodal",
+      "perception",
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/2006.11477"
+  },
+  {
+    "name": "Conformer语音识别架构",
+    "category": "technology",
+    "appeared_on": "2020-05-16",
+    "importance": 68,
+    "summary": "把 Transformer 的自注意力与卷积的局部特征提取通过 Macaron 结构组合起来的语音模型，兼顾长程依赖与局部声学模式。它在多个语音识别基准取得领先，成为端到端语音识别与语音理解的主流骨干网络。",
+    "attributes": [
+      "Speech Recognition",
+      "Transformer",
+      "Convolution",
+      "Architecture"
+    ],
+    "themes": [
+      "multimodal",
+      "perception",
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/2005.08100"
+  },
+  {
+    "name": "SeamlessM4T多语言语音翻译模型",
+    "category": "product",
+    "appeared_on": "2023-08-22",
+    "importance": 68,
+    "summary": "Meta 开源的一体化多语种语音与文本翻译模型，通过共享离散语音表示同时支持语音识别、语音翻译、文本翻译与语音合成。它覆盖近百种语言，推动巴别塔式的通用实时语音交流研究。",
+    "attributes": [
+      "Meta",
+      "Speech Translation",
+      "Multimodal",
+      "Open Weights",
+      "Foundation Models"
+    ],
+    "themes": [
+      "multimodal",
+      "perception",
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/2308.11596"
+  },
+  {
+    "name": "VALL-E语音合成模型",
+    "category": "technology",
+    "appeared_on": "2023-01-05",
+    "importance": 67,
+    "summary": "微软提出的神经语音编解码语言模型，把文本到语音视为条件码本预测任务，用少量说话人提示即可实现零样本语音克隆与声学风格迁移。它展示了音频离散 token 与大模型结合的生成潜力，也带来语音伪造风险。",
+    "attributes": [
+      "Microsoft",
+      "Text-to-Speech",
+      "Neural Codec",
+      "Zero-shot",
+      "Generative Models"
+    ],
+    "themes": [
+      "multimodal",
+      "generation",
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/2301.02111"
+  },
+  {
+    "name": "MusicGen音频生成模型",
+    "category": "product",
+    "appeared_on": "2023-06-08",
+    "importance": 65,
+    "summary": "Meta 开源的音乐生成模型，把音频量化为离散 token 后以单阶段自回归 Transformer 联合建模文本与旋律条件，可直接从文字或参考音频生成音乐。它推动了可控、可开放研究的音乐生成系统发展。",
+    "attributes": [
+      "Meta",
+      "Audio Generation",
+      "Autoregressive",
+      "Open Weights",
+      "Generative Models"
+    ],
+    "themes": [
+      "multimodal",
+      "generation",
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/2306.05284"
+  },
+  {
+    "name": "ViT视觉变换器",
+    "category": "technology",
+    "appeared_on": "2020-10-22",
+    "importance": 85,
+    "summary": "Vision Transformer 把图像切分为固定大小图块并线性嵌入为 token，几乎不做视觉专用归纳偏置，直接使用标准 Transformer 编码器。在大规模预训练下它超越卷积网络，成为视觉基础模型的主流骨干。",
+    "attributes": [
+      "Google",
+      "Transformer",
+      "Computer Vision",
+      "Architecture",
+      "Foundation Models"
+    ],
+    "themes": [
+      "perception",
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/2010.11929"
+  },
+  {
+    "name": "ResNet残差网络",
+    "category": "technology",
+    "appeared_on": "2015-12-10",
+    "importance": 84,
+    "summary": "ResNet 通过恒等捷径与残差学习解决极深神经网络的梯度消失与退化问题，使百层以上卷积网络可稳定训练。它成为计算机视觉的里程碑骨干，也是深度学习基础设施与迁移学习的常见底座。",
+    "attributes": [
+      "Microsoft",
+      "Computer Vision",
+      "Architecture",
+      "Deep Learning"
+    ],
+    "themes": [
+      "perception",
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/1512.03385"
+  },
+  {
+    "name": "YOLO目标检测",
+    "category": "technology",
+    "appeared_on": "2015-06-08",
+    "importance": 78,
+    "summary": "You Only Look Once 把目标检测重构为单次回归问题，在整张图上同时预测边界框与类别概率，实现实时检测。其开放实现与持续迭代的 YOLO 家族广泛用于工业质检、自动驾驶与边缘视觉。",
+    "attributes": [
+      "Computer Vision",
+      "Object Detection",
+      "Realtime",
+      "Open Source"
+    ],
+    "themes": [
+      "perception"
+    ],
+    "source_url": "https://arxiv.org/abs/1506.02640"
+  },
+  {
+    "name": "DETR端到端目标检测",
+    "category": "technology",
+    "appeared_on": "2020-05-26",
+    "importance": 70,
+    "summary": "Detection Transformer 用集合预测替代候选框与非极大值抑制，将目标检测视为图像特征与可学习对象查询之间的二分图匹配问题。它带来简洁的端到端检测范式，也启发了后续统一视觉与多模态定位模型。",
+    "attributes": [
+      "Computer Vision",
+      "Object Detection",
+      "Transformer",
+      "End-to-End"
+    ],
+    "themes": [
+      "perception",
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/2005.12872"
+  },
+  {
+    "name": "Mask R-CNN实例分割",
+    "category": "technology",
+    "appeared_on": "2017-03-20",
+    "importance": 73,
+    "summary": "在 Faster R-CNN 检测分支旁增加逐像素掩码预测分支，并用 RoIAlign 精确对齐特征，统一目标检测、实例分割与人体姿态估计。它是实例分割领域的经典基线，长期广泛用于科研与工业视觉。",
+    "attributes": [
+      "Meta",
+      "Computer Vision",
+      "Instance Segmentation",
+      "Object Detection"
+    ],
+    "themes": [
+      "perception"
+    ],
+    "source_url": "https://arxiv.org/abs/1703.06870"
+  },
+  {
+    "name": "SAM分割一切模型",
+    "category": "product",
+    "appeared_on": "2023-04-05",
+    "importance": 78,
+    "summary": "Segment Anything Model 在超过十亿掩码的训练语料上学习类别无关的提示式分割，可通过点、框或文本提示快速分割任意图像目标。其强大的零样本泛化把分割变成视觉基础模型能力，并广泛应用于标注、编辑与机器人感知。",
+    "attributes": [
+      "Meta",
+      "Computer Vision",
+      "Segmentation",
+      "Zero-shot",
+      "Foundation Models",
+      "Open Weights"
+    ],
+    "themes": [
+      "perception",
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/2304.02643"
+  },
+  {
+    "name": "TrOCR光学字符识别模型",
+    "category": "technology",
+    "appeared_on": "2021-09-21",
+    "importance": 66,
+    "summary": "TrOCR 采用预训练图像 Transformer 编码器与文本 Transformer 解码器，以端到端序列到序列方式识别印刷体与手写文字，取代传统 CNN-RNN-CTC 流水线。它展示了自监督视觉与语言预训练结合对 OCR 精度和泛化能力的提升。",
+    "attributes": [
+      "Microsoft",
+      "OCR",
+      "Transformer",
+      "Document AI"
+    ],
+    "themes": [
+      "perception",
+      "multimodal"
+    ],
+    "source_url": "https://arxiv.org/abs/2109.10282"
+  },
+  {
+    "name": "Grounding DINO开放词汇目标检测",
+    "category": "technology",
+    "appeared_on": "2023-03-09",
+    "importance": 66,
+    "summary": "把 DINO 检测器与文本主干深度融合，通过跨模态特征增强实现开放词汇和短语定位，使模型能检测训练类别之外由自然语言指定的目标。它成为零样本检测、指代分割与机器人视觉语言接地的重要组件。",
+    "attributes": [
+      "Computer Vision",
+      "Object Detection",
+      "Vision-Language",
+      "Open-Vocabulary",
+      "Multimodal"
+    ],
+    "themes": [
+      "perception",
+      "multimodal"
+    ],
+    "source_url": "https://arxiv.org/abs/2303.05499"
+  },
+  {
+    "name": "Depth Anything单目深度估计",
+    "category": "product",
+    "appeared_on": "2024-01-19",
+    "importance": 67,
+    "summary": "Depth Anything 通过设计大规模伪标注数据与强数据增强，训练面向任意场景的相对单目深度估计模型，并提供小、中、大多种规模。它可作为深度条件、三维重建与空间理解的基础视觉工具，体现视觉基础模型从分类向几何估计扩展。",
+    "attributes": [
+      "Computer Vision",
+      "Depth Estimation",
+      "Foundation Models",
+      "Zero-shot"
+    ],
+    "themes": [
+      "perception",
+      "spatial",
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/2401.10891"
+  },
+  {
+    "name": "Self-Consistency自洽性提示",
+    "category": "technology",
+    "appeared_on": "2022-03-21",
+    "importance": 78,
+    "summary": "针对思维链推理，不贪心解码单条路径，而是采样多条不同推理链并对其最终答案做多数投票。Self-Consistency 用推理路径的多样性换取更高准确率，是测试时计算扩展的经典方法。",
+    "attributes": [
+      "Prompting",
+      "Reasoning",
+      "Language Models",
+      "Decoding"
+    ],
+    "themes": [
+      "reasoning",
+      "language"
+    ],
+    "source_url": "https://arxiv.org/abs/2203.11171"
+  },
+  {
+    "name": "Least-to-Most Prompting最少到最多提示",
+    "category": "technology",
+    "appeared_on": "2022-05-21",
+    "importance": 68,
+    "summary": "先让大模型把复杂问题分解为从易到难的子问题列表，再按顺序逐个求解，并把前序答案带入下一子问题。它用显式任务分解提升组合泛化与多步推理表现，是结构化提示的重要代表。",
+    "attributes": [
+      "Prompting",
+      "Reasoning",
+      "Task Decomposition",
+      "Language Models"
+    ],
+    "themes": [
+      "reasoning",
+      "language"
+    ],
+    "source_url": "https://arxiv.org/abs/2205.10625"
+  },
+  {
+    "name": "Self-Refine自我精炼",
+    "category": "technology",
+    "appeared_on": "2023-03-30",
+    "importance": 71,
+    "summary": "让同一个大模型先生成初稿，再对输出给出自然语言反馈并据此迭代修订，无需额外监督微调或强化学习。它表明推理时自我反馈能改进写作、代码与决策质量，也引发关于自我纠错边界的后续研究。",
+    "attributes": [
+      "Prompting",
+      "Reasoning",
+      "Self-Reflection",
+      "Iterative Refinement"
+    ],
+    "themes": [
+      "reasoning",
+      "language"
+    ],
+    "source_url": "https://arxiv.org/abs/2303.17651"
+  },
+  {
+    "name": "Graph of Thoughts思维图",
+    "category": "technology",
+    "appeared_on": "2023-08-18",
+    "importance": 69,
+    "summary": "把大模型的推理过程建模为由节点与边组成的有向图，其中思想和中间结果可合并、分支、回溯并形成反馈环。相比链式或树式推理，它更贴近人类网络化思考，可灵活组合多个解题路径。",
+    "attributes": [
+      "Prompting",
+      "Reasoning",
+      "Graph",
+      "Test-time Compute"
+    ],
+    "themes": [
+      "reasoning",
+      "language"
+    ],
+    "source_url": "https://arxiv.org/abs/2308.09687"
+  },
+  {
+    "name": "Self-Discover自我发现推理",
+    "category": "technology",
+    "appeared_on": "2024-02-06",
+    "importance": 67,
+    "summary": "让模型在解题前从一组原子推理模块中自行搜索、组合出适合当前任务的结构化推理方案，再据此执行。它不依赖人工为每个任务编写固定提示，把推理结构选择也变成可学习、可自动发现的阶段。",
+    "attributes": [
+      "Prompting",
+      "Reasoning",
+      "Meta-Reasoning",
+      "Language Models"
+    ],
+    "themes": [
+      "reasoning",
+      "language"
+    ],
+    "source_url": "https://arxiv.org/abs/2402.03620"
+  },
+  {
+    "name": "PAL程序辅助语言模型",
+    "category": "technology",
+    "appeared_on": "2022-11-18",
+    "importance": 68,
+    "summary": "Program-Aided Language Models 让模型把问题求解过程写成可执行 Python 程序，再由解释器完成算术、符号与逻辑运算。它把自然语言推理与确定性代码执行分离，显著缓解大模型的计算错误。",
+    "attributes": [
+      "Reasoning",
+      "Code Execution",
+      "Prompting",
+      "Language Models"
+    ],
+    "themes": [
+      "reasoning",
+      "language",
+      "coding"
+    ],
+    "source_url": "https://arxiv.org/abs/2211.10435"
+  },
+  {
+    "name": "Process Reward Model过程奖励模型",
+    "category": "technology",
+    "appeared_on": "2023-05-31",
+    "importance": 73,
+    "summary": "在数学或逻辑推理的每一步中间过程上训练奖励模型，对推理轨迹逐步打分，而不是只看最终答案。过程奖励模型可用于搜索、重排与强化学习，是提升复杂多步推理可靠性的关键监督信号。",
+    "attributes": [
+      "Reasoning",
+      "Reward Models",
+      "Training",
+      "Verification"
+    ],
+    "themes": [
+      "reasoning",
+      "training"
+    ],
+    "source_url": "https://arxiv.org/abs/2305.20050"
+  },
+  {
+    "name": "Chain-of-Verification链式验证",
+    "category": "technology",
+    "appeared_on": "2023-09-20",
+    "importance": 65,
+    "summary": "模型先生成回答，再自行规划需要核验的陈述，并独立回答这些验证问题，最后综合结果修正原稿。该方法的验证问题不直接受原回答污染，可降低事实幻觉，是推理时自验证的代表工作。",
+    "attributes": [
+      "Reasoning",
+      "Prompting",
+      "Self-Verification",
+      "Factuality"
+    ],
+    "themes": [
+      "reasoning",
+      "language"
+    ],
+    "source_url": "https://arxiv.org/abs/2309.11495"
+  },
+  {
+    "name": "PPO近端策略优化",
+    "category": "technology",
+    "appeared_on": "2017-07-20",
+    "importance": 83,
+    "summary": "Proximal Policy Optimization 用裁剪的重要性采样比率约束每次策略更新幅度，在样本效率与训练稳定性之间取得平衡。它成为深度强化学习的主力算法，也是早期 RLHF 优化语言模型策略的核心方法。",
+    "attributes": [
+      "Reinforcement Learning",
+      "Alignment",
+      "Policy Optimization",
+      "Deep Learning"
+    ],
+    "themes": [
+      "training"
+    ],
+    "source_url": "https://arxiv.org/abs/1707.06347"
+  },
+  {
+    "name": "SFT监督微调",
+    "category": "technology",
+    "appeared_on": "2022-03-04",
+    "importance": 73,
+    "summary": "Supervised Fine-Tuning 通过人工或高质量合成的输入—输出示范，对预训练模型做标准最大似然训练，使其学会遵循指令与目标输出格式。它是现代大模型后训练管线的第一环，通常先做指令微调再对人类偏好做对齐。",
+    "attributes": [
+      "Fine-tuning",
+      "Post-training",
+      "Instruction Tuning",
+      "Language Models"
+    ],
+    "themes": [
+      "training",
+      "language"
+    ],
+    "source_url": "https://arxiv.org/abs/2203.02155"
+  },
+  {
+    "name": "RLAIF基于人工智能反馈的强化学习",
+    "category": "technology",
+    "appeared_on": "2023-09-01",
+    "importance": 70,
+    "summary": "Reinforcement Learning from AI Feedback 用大模型按明确原则评价候选回答，以 AI 偏好替代或补充昂贵的人工标注，再执行偏好优化。它展示了可扩展监督的潜力，同时带来评判偏差与奖励投机等风险。",
+    "attributes": [
+      "Alignment",
+      "AI Feedback",
+      "Reinforcement Learning",
+      "Scalable Oversight"
+    ],
+    "themes": [
+      "training",
+      "evaluation"
+    ],
+    "source_url": "https://arxiv.org/abs/2309.00267"
+  },
+  {
+    "name": "Constitutional AI宪法式人工智能",
+    "category": "technology",
+    "appeared_on": "2022-12-15",
+    "importance": 77,
+    "summary": "Anthropic 提出的对齐方法：先让模型依据一组书面原则批评并修订自己的有害回答，再用 AI 反馈训练偏好模型并做强化学习，减少对人工有害内容标注的依赖。它把规范约束显式写入训练流程，是 RLAIF 路线的重要里程碑。",
+    "attributes": [
+      "Anthropic",
+      "Alignment",
+      "AI Feedback",
+      "Reinforcement Learning",
+      "Safety"
+    ],
+    "themes": [
+      "training",
+      "evaluation"
+    ],
+    "source_url": "https://arxiv.org/abs/2212.08073"
+  },
+  {
+    "name": "QLoRA高效微调",
+    "category": "technology",
+    "appeared_on": "2023-05-23",
+    "importance": 76,
+    "summary": "将预训练权重量化到 4-bit 后冻结，只训练低秩适配器，并用分页优化器吸收显存峰值，使超大模型能在单张消费级专业卡上微调。它把量化与参数高效适配结合，大幅降低大模型定制门槛。",
+    "attributes": [
+      "Fine-tuning",
+      "Quantization",
+      "LoRA",
+      "Parameter-Efficient",
+      "Open Source"
+    ],
+    "themes": [
+      "training"
+    ],
+    "source_url": "https://arxiv.org/abs/2305.14314"
+  },
+  {
+    "name": "ORPO单阶段偏好优化",
+    "category": "technology",
+    "appeared_on": "2024-03-12",
+    "importance": 68,
+    "summary": "把指令微调与偏好对齐合并为一个训练阶段，在标准负对数似然目标上加入赔率比惩罚来压低被拒回答，无需单独参考模型。它减少后训练管线阶段和显存开销，是简化偏好优化流程的代表。",
+    "attributes": [
+      "Alignment",
+      "Fine-tuning",
+      "Preference Optimization",
+      "Language Models"
+    ],
+    "themes": [
+      "training"
+    ],
+    "source_url": "https://arxiv.org/abs/2403.07691"
+  },
+  {
+    "name": "SimPO简单偏好优化",
+    "category": "technology",
+    "appeared_on": "2024-05-23",
+    "importance": 67,
+    "summary": "无参考模型的偏好优化目标，直接用序列平均对数概率作为隐式奖励并加入目标间隔，使训练目标与生成指标更一致。它以更简单的实现和较少计算取得有竞争力的对齐效果。",
+    "attributes": [
+      "Alignment",
+      "Preference Optimization",
+      "Reference-Free",
+      "Language Models"
+    ],
+    "themes": [
+      "training"
+    ],
+    "source_url": "https://arxiv.org/abs/2405.14734"
+  },
+  {
+    "name": "KTO卡尼曼—特沃斯基优化",
+    "category": "technology",
+    "appeared_on": "2024-02-02",
+    "importance": 67,
+    "summary": "受前景理论启发，只使用逐条回答的好或坏二元信号优化模型，而不要求成对的偏好数据，并以人类损失厌恶的非对称效用加权收益与损失。它让已有反馈数据更容易用于对齐，降低偏好标注成本。",
+    "attributes": [
+      "Alignment",
+      "Preference Optimization",
+      "Human Feedback",
+      "Language Models"
+    ],
+    "themes": [
+      "training"
+    ],
+    "source_url": "https://arxiv.org/abs/2402.01306"
+  },
+  {
+    "name": "Transformer",
+    "category": "technology",
+    "appeared_on": "2017-06-12",
+    "importance": 98,
+    "summary": "Attention Is All You Need 提出的序列建模架构，完全以多头自注意力与位置前馈网络代替循环和卷积，实现高度并行训练与长程依赖建模。它成为现代大语言模型、视觉模型和多模态基础模型的共同底座。",
+    "attributes": [
+      "Architecture",
+      "Self-Attention",
+      "Foundation Models",
+      "Google"
+    ],
+    "themes": [
+      "foundation",
+      "language"
+    ],
+    "source_url": "https://arxiv.org/abs/1706.03762"
+  },
+  {
+    "name": "BERT",
+    "category": "product",
+    "appeared_on": "2018-10-11",
+    "importance": 88,
+    "summary": "Google 提出的双向 Transformer 编码器，通过掩码语言建模与下一句预测在大规模无标注文本上预训练，再微调下游任务。它把预训练加微调确立为 NLP 新范式，深刻影响了搜索、分类与语言理解模型。",
+    "attributes": [
+      "Google",
+      "Pretraining",
+      "Transformer",
+      "Language Models",
+      "Open Source"
+    ],
+    "themes": [
+      "foundation",
+      "language"
+    ],
+    "source_url": "https://arxiv.org/abs/1810.04805"
+  },
+  {
+    "name": "GPT-3",
+    "category": "product",
+    "appeared_on": "2020-05-28",
+    "importance": 90,
+    "summary": "OpenAI 的 1750 亿参数自回归语言模型，以极少示例的上下文学习展示了规模化通用语言能力，并催生商业 API 生态。它证明扩大参数、数据与算力可带来跨任务涌现，是大模型时代的标志性节点。",
+    "attributes": [
+      "OpenAI",
+      "Language Models",
+      "Few-shot Learning",
+      "Foundation Models"
+    ],
+    "themes": [
+      "foundation",
+      "language"
+    ],
+    "source_url": "https://arxiv.org/abs/2005.14165"
+  },
+  {
+    "name": "T5",
+    "category": "product",
+    "appeared_on": "2019-10-23",
+    "importance": 80,
+    "summary": "Text-to-Text Transfer Transformer 把所有 NLP 任务统一为文本到文本格式，使用编码器—解码器结构并通过 span corruption 做预训练。系统化消融比较了预训练目标与规模，确立了统一生成式迁移的范式。",
+    "attributes": [
+      "Google",
+      "Transformer",
+      "Pretraining",
+      "Language Models",
+      "Open Source"
+    ],
+    "themes": [
+      "foundation",
+      "language"
+    ],
+    "source_url": "https://arxiv.org/abs/1910.10683"
+  },
+  {
+    "name": "LLaMA",
+    "category": "product",
+    "appeared_on": "2023-02-24",
+    "importance": 87,
+    "summary": "Meta 发布的开源权重语言模型家族，在相对较小参数规模上使用更多训练 token，达到匹敌更大闭源模型的性能。它向研究社区开放权重，引爆本地部署与开源微调生态，成为开放大模型的重要分水岭。",
+    "attributes": [
+      "Meta",
+      "Open Weights",
+      "Language Models",
+      "Foundation Models"
+    ],
+    "themes": [
+      "foundation",
+      "language"
+    ],
+    "source_url": "https://arxiv.org/abs/2302.13971"
+  },
+  {
+    "name": "Scaling Laws缩放定律",
+    "category": "technology",
+    "appeared_on": "2020-01-23",
+    "importance": 82,
+    "summary": "OpenAI 研究显示语言模型损失随参数量、数据量与计算量呈平滑幂律下降，并可在一定范围内由小模型外推大模型表现。缩放定律为增加算力、扩大模型与预测能力提供了经验科学依据，也引发对数据墙的讨论。",
+    "attributes": [
+      "OpenAI",
+      "Scaling Laws",
+      "Language Models",
+      "Training"
+    ],
+    "themes": [
+      "foundation",
+      "training"
+    ],
+    "source_url": "https://arxiv.org/abs/2001.08361"
+  },
+  {
+    "name": "Chinchilla计算最优缩放定律",
+    "category": "technology",
+    "appeared_on": "2022-03-29",
+    "importance": 78,
+    "summary": "DeepMind 重新审视训练算力分配，指出模型参数量与训练 token 应按相同比例扩展才接近计算最优。70B 的 Chinchilla 用更多数据击败更大的模型，推动业界从只堆参数转向高质量数据与充分训练。",
+    "attributes": [
+      "Google DeepMind",
+      "Scaling Laws",
+      "Training",
+      "Language Models"
+    ],
+    "themes": [
+      "foundation",
+      "training"
+    ],
+    "source_url": "https://arxiv.org/abs/2203.15556"
+  },
+  {
+    "name": "Mamba选择性状态空间模型",
+    "category": "technology",
+    "appeared_on": "2023-12-01",
+    "importance": 79,
+    "summary": "Mamba 将结构化状态空间模型与输入依赖的选择机制结合，实现线性时间复杂度的长序列建模，并在推理时保持恒定状态大小。它被视为卷积与注意力之外的第三条骨干路线，推动高效语言和序列基础模型研究。",
+    "attributes": [
+      "Architecture",
+      "State Space Models",
+      "Efficient AI",
+      "Foundation Models"
+    ],
+    "themes": [
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/2312.00752"
+  },
+  {
+    "name": "RWKV",
+    "category": "technology",
+    "appeared_on": "2023-05-22",
+    "importance": 68,
+    "summary": "RWKV 设计可并行训练的注意力式时间混合与可线性扩展的循环状态，在训练时利用 Transformer 的并行性、在推理时获得 RNN 的常数内存与线性速度。它为开源非 Transformer 大模型提供了重要替代路线。",
+    "attributes": [
+      "Architecture",
+      "RNN",
+      "Attention-Free",
+      "Open Source",
+      "Foundation Models"
+    ],
+    "themes": [
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/2305.13048"
+  },
+  {
+    "name": "RoPE旋转位置编码",
+    "category": "technology",
+    "appeared_on": "2021-04-20",
+    "importance": 79,
+    "summary": "Rotary Position Embedding 把绝对位置编码成查询与键向量在高维空间中的旋转，使点积自然只依赖相对位置，并具备一定长度外推能力。它是 RoFormer 的核心创新，被 LLaMA、Qwen、DeepSeek 等主流大模型广泛采用。",
+    "attributes": [
+      "Position Encoding",
+      "Transformer",
+      "Architecture",
+      "Foundation Models"
+    ],
+    "themes": [
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/2104.09864"
+  },
+  {
+    "name": "GQA分组查询注意力",
+    "category": "technology",
+    "appeared_on": "2023-05-22",
+    "importance": 70,
+    "summary": "Grouped-Query Attention 把多个查询头分组共享同一组键值头，在多头注意力的表达力与多查询注意力的低 KV 缓存开销之间折中。它几乎不损失质量却显著提升长上下文解码效率，被 LLaMA 2、Mistral 等模型采用。",
+    "attributes": [
+      "Attention",
+      "Transformer",
+      "Inference",
+      "Architecture"
+    ],
+    "themes": [
+      "foundation",
+      "infra"
+    ],
+    "source_url": "https://arxiv.org/abs/2305.13245"
+  },
+  {
+    "name": "Switch Transformer",
+    "category": "technology",
+    "appeared_on": "2021-01-11",
+    "importance": 69,
+    "summary": "Google 提出的稀疏混合专家语言模型架构，每个 token 只路由到单个专家并配以负载均衡与稳定性技巧，将参数规模扩展到万亿级而保持近似稠密模型的计算量。它验证了条件计算是大规模预训练的有效扩展路径。",
+    "attributes": [
+      "Google",
+      "Mixture-of-Experts",
+      "Sparse",
+      "Transformer",
+      "Foundation Models"
+    ],
+    "themes": [
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/2101.03961"
+  },
+  {
+    "name": "Toolformer工具学习模型",
+    "category": "product",
+    "appeared_on": "2023-02-09",
+    "importance": 75,
+    "summary": "Meta 的研究让语言模型以自监督方式学习在文本中插入外部 API 调用，例如计算器、问答系统、搜索引擎、翻译与日历，并根据结果是否降低预测损失筛选调用样本。它证明模型可以自主学会何时以及如何调用工具。",
+    "attributes": [
+      "Meta",
+      "Tool Use",
+      "Function Calling",
+      "Language Models",
+      "Foundation Models"
+    ],
+    "themes": [
+      "agents",
+      "skills",
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/2302.04761"
+  },
+  {
+    "name": "Gorilla工具调用大模型",
+    "category": "product",
+    "appeared_on": "2023-05-24",
+    "importance": 69,
+    "summary": "Gorilla 是面向海量真实 API 的工具调用大模型，结合检索感知微调让模型依据最新文档生成正确接口与参数，减少 API 幻觉。团队同时发布了 APIBench 与可执行的接口文档检索方案，推动工具使用研究标准化。",
+    "attributes": [
+      "Tool Use",
+      "API",
+      "Retrieval",
+      "Function Calling",
+      "Foundation Models"
+    ],
+    "themes": [
+      "agents",
+      "skills",
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/2305.15334"
+  },
+  {
+    "name": "ToolLLM工具学习框架",
+    "category": "technology",
+    "appeared_on": "2023-07-31",
+    "importance": 67,
+    "summary": "ToolLLM 面向一万六千多个真实 RESTful API，借助 ChatGPT 自动构造工具调用指令数据，并提出深度优先决策树搜索增强复杂任务规划，再以 ToolEval 评估模型工具使用能力。它开源了数据集、训练模型与评测框架。",
+    "attributes": [
+      "Tool Use",
+      "API",
+      "Instruction Tuning",
+      "Open Source",
+      "Agents"
+    ],
+    "themes": [
+      "agents",
+      "skills",
+      "evaluation"
+    ],
+    "source_url": "https://arxiv.org/abs/2307.16789"
+  },
+  {
+    "name": "HuggingGPT任务规划与模型调度",
+    "category": "product",
+    "appeared_on": "2023-03-30",
+    "importance": 70,
+    "summary": "HuggingGPT 让大语言模型充当控制器：解析多模态请求、规划子任务、从 Hugging Face 选择专家模型、组织推理资源并整合各模型输出。它展示了用语言智能编排现成专家模型与工具的系统范式。",
+    "attributes": [
+      "Microsoft",
+      "Agents",
+      "Tool Use",
+      "Multimodal",
+      "Planning"
+    ],
+    "themes": [
+      "agents",
+      "skills"
+    ],
+    "source_url": "https://arxiv.org/abs/2303.17580"
+  },
+  {
+    "name": "Voyager我的世界终身学习智能体",
+    "category": "product",
+    "appeared_on": "2023-05-25",
+    "importance": 72,
+    "summary": "Voyager 是 NVIDIA 等机构提出的 Minecraft 终身学习智能体，由自动课程、可执行代码动作空间与不断增长的技能库组成。它无需梯度更新即可持续探索、掌握复杂工具并迁移已有技能，是开放世界自主智能体的代表。",
+    "attributes": [
+      "NVIDIA",
+      "Agents",
+      "Lifelong Learning",
+      "Skill Library",
+      "Code Generation",
+      "Open Source"
+    ],
+    "themes": [
+      "agents",
+      "skills"
+    ],
+    "source_url": "https://arxiv.org/abs/2305.16291"
+  },
+  {
+    "name": "BabyAGI自主任务管理智能体",
+    "category": "product",
+    "appeared_on": "2023-04-02",
+    "importance": 64,
+    "summary": "BabyAGI 是 2023 年出现的早期自主任务管理智能体原型，以任务创建、优先级排序和执行循环为核心，并借助向量记忆保存上下文，由大模型自动决定下一步任务。它虽实验性强，却激发了对自主智能体架构的广泛探索。",
+    "attributes": [
+      "Agents",
+      "Autonomous",
+      "Task Planning",
+      "Open Source",
+      "Memory"
+    ],
+    "themes": [
+      "agents"
+    ]
+  },
+  {
+    "name": "CAMEL角色扮演多智能体框架",
+    "category": "technology",
+    "appeared_on": "2023-03-31",
+    "importance": 67,
+    "summary": "CAMEL 提出可通信智能体框架，用初始提示让助手与用户角色自主对话协作，在最少人工介入下生成任务求解数据。它研究角色扮演、多智能体协作与规模定律，并开源了框架与指令数据集。",
+    "attributes": [
+      "Multi-Agent",
+      "Role-Playing",
+      "Open Source",
+      "Framework",
+      "Agents"
+    ],
+    "themes": [
+      "agents",
+      "infra"
+    ],
+    "source_url": "https://arxiv.org/abs/2303.17760"
+  },
+  {
+    "name": "MetaGPT软件公司多智能体框架",
+    "category": "product",
+    "appeared_on": "2023-08-01",
+    "importance": 68,
+    "summary": "MetaGPT 把标准操作流程编码进多智能体提示序列，为产品经理、架构师、工程师、测试等角色分配职责与结构化产出，使多个大模型智能体协作完成软件需求到代码的交付。它强调 SOP 对复杂多智能体协作的约束作用。",
+    "attributes": [
+      "Multi-Agent",
+      "Software Engineering",
+      "SOP",
+      "Open Source",
+      "Framework"
+    ],
+    "themes": [
+      "agents",
+      "coding",
+      "infra"
+    ],
+    "source_url": "https://arxiv.org/abs/2308.00352"
+  },
+  {
+    "name": "OpenAI Plugins开放插件平台",
+    "category": "product",
+    "appeared_on": "2023-03-23",
+    "importance": 68,
+    "summary": "OpenAI 为 ChatGPT 推出的首批插件生态，允许第三方以清单与开放 API 规范接入服务，并提供浏览、代码执行等官方工具。它首次把大模型与外部工具、检索和动作的大规模分发商业化，后来演进为 GPTs 与自定义动作。",
+    "attributes": [
+      "OpenAI",
+      "Plugins",
+      "Tool Use",
+      "API",
+      "Ecosystem"
+    ],
+    "themes": [
+      "skills",
+      "agents"
+    ]
+  },
+  {
+    "name": "Code Interpreter代码解释器",
+    "category": "product",
+    "appeared_on": "2023-07-06",
+    "importance": 70,
+    "summary": "OpenAI 为 ChatGPT 提供沙箱化 Python 执行能力，后续演进为高级数据分析：模型可读写文件、运行代码、生成图表并依据报错迭代。它把代码执行变成通用推理与数据分析工具，是工具增强型助手的重要里程碑。",
+    "attributes": [
+      "OpenAI",
+      "Code Execution",
+      "Sandbox",
+      "Tool Use",
+      "Agents"
+    ],
+    "themes": [
+      "skills",
+      "agents",
+      "coding"
+    ]
+  },
+  {
+    "name": "Dense Passage Retrieval稠密段落检索",
+    "category": "technology",
+    "appeared_on": "2020-04-10",
+    "importance": 72,
+    "summary": "DPR 用两个独立的 BERT 编码器把问题与段落映射到稠密向量空间，以最近邻检索替代稀疏词项匹配，并用问答对训练表示。它证明稠密检索可以显著超过 BM25，是向量 RAG 与现代嵌入检索的重要基础。",
+    "attributes": [
+      "Retrieval",
+      "Vector Search",
+      "Embeddings",
+      "Open Domain QA"
+    ],
+    "themes": [
+      "knowledge"
+    ],
+    "source_url": "https://arxiv.org/abs/2004.04906"
+  },
+  {
+    "name": "BM25最佳匹配排序函数",
+    "category": "technology",
+    "appeared_on": "1994-01-01",
+    "importance": 68,
+    "summary": "Okapi BM25 是信息检索的经典概率排序函数，综合词频饱和、逆文档频率与文档长度归一化，对查询词命中进行加权。它长期作为全文搜索的强基线，并在混合检索与 RAG 中与稠密向量召回互补。",
+    "attributes": [
+      "Information Retrieval",
+      "Lexical Search",
+      "Ranking",
+      "RAG"
+    ],
+    "themes": [
+      "knowledge"
+    ]
+  },
+  {
+    "name": "HNSW分层可导航小世界图",
+    "category": "technology",
+    "appeared_on": "2016-03-30",
+    "importance": 70,
+    "summary": "Hierarchical Navigable Small World 是一种基于多层近邻图的近似最近邻索引，高层负责粗粒度快速跳转、低层负责精细搜索，以较高召回率和查询吞吐著称。它是许多向量数据库与 RAG 检索系统的核心索引技术。",
+    "attributes": [
+      "Vector Search",
+      "ANN Index",
+      "Graph",
+      "Retrieval"
+    ],
+    "themes": [
+      "knowledge",
+      "infra"
+    ],
+    "source_url": "https://arxiv.org/abs/1603.09320"
+  },
+  {
+    "name": "MemoryBank长期记忆大模型",
+    "category": "technology",
+    "appeared_on": "2023-05-17",
+    "importance": 66,
+    "summary": "MemoryBank 受艾宾浩斯遗忘曲线启发，为语言模型设计可存储、按时间与访问强度更新、按相关性召回长期对话记忆的机制，并用于长期陪伴助手 SiliconFriend。它展示了记忆遗忘与强化策略对持续个性化的作用。",
+    "attributes": [
+      "Memory",
+      "Language Models",
+      "Retrieval",
+      "Personalization"
+    ],
+    "themes": [
+      "knowledge",
+      "agents"
+    ],
+    "source_url": "https://arxiv.org/abs/2305.10250"
+  },
+  {
+    "name": "HippoRAG海马体启发检索框架",
+    "category": "technology",
+    "appeared_on": "2024-05-23",
+    "importance": 68,
+    "summary": "HippoRAG 受海马体索引理论启发，用大模型构建知识图谱式长期记忆，再结合个性化 PageRank 做单次多跳检索，把分散证据沿实体关系汇聚。它以较低成本提升多跳问答与知识整合，并支持持续更新记忆。",
+    "attributes": [
+      "RAG",
+      "Knowledge Graph",
+      "Memory",
+      "Retrieval"
+    ],
+    "themes": [
+      "knowledge"
+    ],
+    "source_url": "https://arxiv.org/abs/2405.14831"
+  },
+  {
+    "name": "LightRAG轻量图检索",
+    "category": "technology",
+    "appeared_on": "2024-10-08",
+    "importance": 65,
+    "summary": "LightRAG 用图结构表示文档中的实体与关系，并把索引组织为低层具体实体与高层主题概念，支持双级检索以同时回答细节与全局问题。它强调轻量、快速与增量更新，推动 GraphRAG 方案降低成本。",
+    "attributes": [
+      "RAG",
+      "Knowledge Graph",
+      "Retrieval",
+      "Efficient AI"
+    ],
+    "themes": [
+      "knowledge"
+    ],
+    "source_url": "https://arxiv.org/abs/2410.05779"
+  },
+  {
+    "name": "GitHub Copilot",
+    "category": "product",
+    "appeared_on": "2021-06-29",
+    "importance": 84,
+    "summary": "GitHub 与 OpenAI 基于 Codex 推出的 AI 结对程序员，从函数补全的编辑器扩展发展到聊天、代码审查与自主编程智能体。它把大模型能力嵌入开发者既有工作流，是生成式 AI 最早实现大规模商业化的产品之一。",
+    "attributes": [
+      "GitHub",
+      "Microsoft",
+      "OpenAI",
+      "Coding",
+      "IDE",
+      "Autocomplete"
+    ],
+    "themes": [
+      "coding"
+    ]
+  },
+  {
+    "name": "Replit Agent",
+    "category": "product",
+    "appeared_on": "2024-09-10",
+    "importance": 66,
+    "summary": "Replit 在其云端集成开发环境中推出的应用构建智能体，可根据自然语言规划项目、配置依赖与环境、编写并运行代码、调试并部署应用。它将自然语言到可运行软件的流程收拢到一个浏览器内的云开发平台。",
+    "attributes": [
+      "Replit",
+      "Coding Agent",
+      "Cloud IDE",
+      "Autonomous",
+      "Agents"
+    ],
+    "themes": [
+      "coding",
+      "agents"
+    ]
+  },
+  {
+    "name": "StarCoder代码大模型",
+    "category": "product",
+    "appeared_on": "2023-05-04",
+    "importance": 69,
+    "summary": "BigCode 社区开源的代码大语言模型，基于许可宽松的源码与大量 GitHub 问题、提交、Jupyter 数据训练，采用填充中间段目标并支持长上下文。它推动代码生成模型的数据治理、开放评测与开源生态。",
+    "attributes": [
+      "BigCode",
+      "Open Weights",
+      "Code Generation",
+      "Language Models",
+      "Foundation Models"
+    ],
+    "themes": [
+      "coding",
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/2305.06161"
+  },
+  {
+    "name": "Code Llama",
+    "category": "product",
+    "appeared_on": "2023-08-24",
+    "importance": 73,
+    "summary": "Meta 基于 Llama 2 推出的代码大模型家族，在代码语料上继续预训练并提供基础、Python 专用与指令微调版本，支持填充中间段与长上下文。它开放的权重和多种尺寸成为本地代码助手与程序合成研究的重要基座。",
+    "attributes": [
+      "Meta",
+      "Code Generation",
+      "Open Weights",
+      "Language Models",
+      "Foundation Models"
+    ],
+    "themes": [
+      "coding",
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/2308.12950"
+  },
+  {
+    "name": "AlphaCode竞赛编程模型",
+    "category": "product",
+    "appeared_on": "2022-02-08",
+    "importance": 70,
+    "summary": "DeepMind 的 AlphaCode 面向竞赛编程，大规模采样候选程序，再通过示例测试过滤、聚类去重与排序选出少数提交，在真实编程竞赛中达到人类选手中等水平。它展示了规模化采样与验证结合的程序合成路线。",
+    "attributes": [
+      "Google DeepMind",
+      "Code Generation",
+      "Program Synthesis",
+      "Competitive Programming",
+      "Foundation Models"
+    ],
+    "themes": [
+      "coding",
+      "reasoning",
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/2203.07814"
+  },
+  {
+    "name": "vLLM高吞吐大模型推理引擎",
+    "category": "product",
+    "appeared_on": "2023-09-12",
+    "importance": 76,
+    "summary": "源自加州大学伯克利分校的开源大模型服务引擎，以 PagedAttention 管理 KV 缓存，并结合连续批处理、前缀缓存与多种硬件后端，大幅提升吞吐与显存利用率。它提供兼容 OpenAI 的接口，已成为生产部署与评测的常用基础设施。",
+    "attributes": [
+      "Inference",
+      "Serving",
+      "PagedAttention",
+      "Open Source",
+      "GPU"
+    ],
+    "themes": [
+      "infra"
+    ],
+    "source_url": "https://arxiv.org/abs/2309.06180"
+  },
+  {
+    "name": "PagedAttention分页注意力",
+    "category": "technology",
+    "appeared_on": "2023-09-12",
+    "importance": 73,
+    "summary": "借鉴操作系统虚拟内存分页，把注意力键值缓存切分为可按需分配的固定大小块，并通过块表拼接逻辑序列。它几乎消除 KV 缓存内部与外部碎片，支持共享前缀，使大模型服务批处理并发显著提高。",
+    "attributes": [
+      "Inference",
+      "KV Cache",
+      "Attention",
+      "Memory Management",
+      "Serving"
+    ],
+    "themes": [
+      "infra"
+    ]
+  },
+  {
+    "name": "SGLang结构化语言模型推理框架",
+    "category": "product",
+    "appeared_on": "2023-12-12",
+    "importance": 69,
+    "summary": "SGLang 是面向大模型程序的高效推理框架，提供便于编排多轮调用、分支与并行生成的前端语言，并在运行时用 RadixAttention 复用前缀缓存、加速结构化输出。它特别关注智能体、工具调用与受约束解码场景。",
+    "attributes": [
+      "Inference",
+      "Serving",
+      "Structured Output",
+      "Open Source",
+      "Prefix Cache"
+    ],
+    "themes": [
+      "infra"
+    ],
+    "source_url": "https://arxiv.org/abs/2312.07104"
+  },
+  {
+    "name": "Continuous Batching连续批处理",
+    "category": "technology",
+    "appeared_on": "2022-07-01",
+    "importance": 70,
+    "summary": "连续批处理把批调度粒度从整条请求细化到单个解码迭代，已完成或新到达的请求可在每步动态加入与退出批次。它解决自回归生成长度差异导致的 GPU 空转，是现代大模型推理引擎提升吞吐的核心调度技术。",
+    "attributes": [
+      "Inference",
+      "Serving",
+      "GPU",
+      "Scheduling"
+    ],
+    "themes": [
+      "infra"
+    ]
+  },
+  {
+    "name": "llama.cpp本地大模型推理引擎",
+    "category": "product",
+    "appeared_on": "2023-03-10",
+    "importance": 70,
+    "summary": "Georgi Gerganov 发起的 C/C++ 推理引擎，以 GGML 与 GGUF 低比特量化让 LLaMA 系模型可在 CPU、Apple Silicon、消费级 GPU 及边缘设备本地运行。它带动了本地优先的大模型应用与隐私部署生态。",
+    "attributes": [
+      "Inference",
+      "Local LLM",
+      "Quantization",
+      "Open Source",
+      "C++"
+    ],
+    "themes": [
+      "infra"
+    ]
+  },
+  {
+    "name": "MLA多头潜在注意力",
+    "category": "technology",
+    "appeared_on": "2024-05-07",
+    "importance": 68,
+    "summary": "Multi-head Latent Attention 把各注意力头的键和值联合投影到低秩潜在向量并缓存该压缩表示，同时采用解耦旋转位置编码保持效果。它显著降低 KV 缓存与推理成本，是 DeepSeek-V2、V3 高效长上下文架构的关键。",
+    "attributes": [
+      "DeepSeek",
+      "Attention",
+      "KV Cache",
+      "Inference",
+      "Architecture"
+    ],
+    "themes": [
+      "infra",
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/2405.04434"
+  },
+  {
+    "name": "LLM.int8()大模型量化方法",
+    "category": "technology",
+    "appeared_on": "2022-08-15",
+    "importance": 68,
+    "summary": "LLM.int8() 发现超大模型存在少数极端离群特征，因此把其对应的矩阵乘保留为 16 位，其余绝大多数计算用 8 位整数完成，实现几乎无损的推理内存压缩。它让十亿级模型无需重新训练即可在消费级硬件上部署。",
+    "attributes": [
+      "Quantization",
+      "Inference",
+      "Memory",
+      "Efficient AI"
+    ],
+    "themes": [
+      "infra"
+    ],
+    "source_url": "https://arxiv.org/abs/2208.07339"
+  },
+  {
+    "name": "Megatron-LM张量并行训练框架",
+    "category": "technology",
+    "appeared_on": "2019-09-17",
+    "importance": 67,
+    "summary": "NVIDIA 提出面向 Transformer 的层内模型并行方法，把自注意力与多层感知机矩阵按行或列切分到多卡，只需少量点对点通信即可训练数十亿参数模型。它奠定了大规模基础模型分布式训练系统的重要技术路线。",
+    "attributes": [
+      "NVIDIA",
+      "Training",
+      "Tensor Parallelism",
+      "Distributed Systems",
+      "Open Source"
+    ],
+    "themes": [
+      "infra",
+      "training",
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/1909.08053"
+  },
+  {
+    "name": "ZeRO零冗余优化器",
+    "category": "technology",
+    "appeared_on": "2019-10-04",
+    "importance": 69,
+    "summary": "ZeRO 在数据并行进程间切分优化器状态、梯度与模型参数，消除各卡重复保存带来的显存冗余，并可随阶段逐层释放更多显存。它是 DeepSpeed 的核心，让万亿参数级模型的分布式训练在有限显卡上成为可能。",
+    "attributes": [
+      "Microsoft",
+      "Memory Optimization",
+      "Distributed Training",
+      "DeepSpeed",
+      "Open Source"
+    ],
+    "themes": [
+      "infra",
+      "training"
+    ],
+    "source_url": "https://arxiv.org/abs/1910.02054"
+  },
+  {
+    "name": "NeRF神经辐射场",
+    "category": "technology",
+    "appeared_on": "2020-03-19",
+    "importance": 82,
+    "summary": "Neural Radiance Fields 用多层感知机把三维坐标与观察方向映射为颜色和体密度，并通过可微体渲染从多视角二维图像优化隐式场景表示。它能合成照片级新视角，开启神经渲染、三维重建与生成式空间内容的研究热潮。",
+    "attributes": [
+      "3D Reconstruction",
+      "Neural Rendering",
+      "Novel View Synthesis",
+      "Implicit Representation"
+    ],
+    "themes": [
+      "spatial",
+      "generation"
+    ],
+    "source_url": "https://arxiv.org/abs/2003.08934"
+  },
+  {
+    "name": "3D Gaussian Splatting三维高斯泼溅",
+    "category": "technology",
+    "appeared_on": "2023-08-08",
+    "importance": 80,
+    "summary": "用大量可学习的各向异性三维高斯显式表示场景，再通过可微光栅化快速投影合成图像，并结合自适应密度控制优化几何与外观。它实现高质量实时新视角渲染，迅速成为三维/四维重建、数字孪生与世界模型的重要表示。",
+    "attributes": [
+      "3D Reconstruction",
+      "Gaussian Splatting",
+      "Neural Rendering",
+      "Realtime",
+      "Explicit Representation"
+    ],
+    "themes": [
+      "spatial",
+      "generation"
+    ],
+    "source_url": "https://arxiv.org/abs/2308.04079"
+  },
+  {
+    "name": "PointNet点云深度学习",
+    "category": "technology",
+    "appeared_on": "2016-12-02",
+    "importance": 71,
+    "summary": "PointNet 直接以无序点云为输入，对每个点应用共享多层感知机，再用对称最大池化聚合全局特征，从而天然对点排列不变。它为点云分类、部件分割与三维场景理解提供统一深度网络，是三维视觉的经典基础。",
+    "attributes": [
+      "3D Vision",
+      "Point Cloud",
+      "Deep Learning",
+      "Architecture"
+    ],
+    "themes": [
+      "spatial",
+      "perception"
+    ],
+    "source_url": "https://arxiv.org/abs/1612.00593"
+  },
+  {
+    "name": "Dreamer世界模型",
+    "category": "technology",
+    "appeared_on": "2019-12-03",
+    "importance": 73,
+    "summary": "Dreamer 是模型强化学习智能体，利用世界模型把高维图像观测压缩为潜在状态，在想象中预测未来轨迹并学习行动策略。它证明仅从像素重建学习 Latent World Model 可以显著提升样本效率，是通用智能体研究的重要路线。",
+    "attributes": [
+      "World Models",
+      "Reinforcement Learning",
+      "Model-Based RL",
+      "Latent Space"
+    ],
+    "themes": [
+      "spatial"
+    ],
+    "source_url": "https://arxiv.org/abs/1912.01603"
+  },
+  {
+    "name": "JEPA联合嵌入预测架构",
+    "category": "concept",
+    "appeared_on": "2022-06-27",
+    "importance": 71,
+    "summary": "Joint Embedding Predictive Architecture 由 Yann LeCun 提出，主张在抽象表示空间预测被遮挡或未来的表征，而不是重建每个像素细节，并通过能量函数评分兼容性。它是自监督学习与 V-JEPA 等世界模型路线的理论框架。",
+    "attributes": [
+      "World Models",
+      "Self-supervised Learning",
+      "Representation Learning",
+      "Architecture"
+    ],
+    "themes": [
+      "spatial",
+      "foundation"
+    ]
+  },
+  {
+    "name": "DreamFusion文生三维模型",
+    "category": "technology",
+    "appeared_on": "2022-09-29",
+    "importance": 70,
+    "summary": "DreamFusion 提出分数蒸馏采样，把预训练二维扩散模型的评分先验蒸馏到可微三维表示如 NeRF 中，仅凭文本即可优化生成多视角一致的三维对象。它证明无需三维训练数据也能借用二维生成先验，开启文生3D研究浪潮。",
+    "attributes": [
+      "Google",
+      "Text-to-3D",
+      "Diffusion",
+      "NeRF",
+      "Generative Models"
+    ],
+    "themes": [
+      "spatial",
+      "generation"
+    ],
+    "source_url": "https://arxiv.org/abs/2209.14988"
+  },
+  {
+    "name": "RT-1机器人变换器",
+    "category": "product",
+    "appeared_on": "2022-12-13",
+    "importance": 75,
+    "summary": "Robotics Transformer 1 用大规模模仿学习训练单一 Transformer 策略，在真实厨房环境中从图像历史和自然语言指令输出离散动作 token。它证明数据规模、模型容量与高效架构可把机器人多任务泛化提升到新水平。",
+    "attributes": [
+      "Google",
+      "Robotics",
+      "Transformer",
+      "Imitation Learning",
+      "Foundation Models"
+    ],
+    "themes": [
+      "embodied",
+      "foundation",
+      "multimodal"
+    ],
+    "source_url": "https://arxiv.org/abs/2212.06817"
+  },
+  {
+    "name": "RT-2视觉语言动作模型",
+    "category": "product",
+    "appeared_on": "2023-07-28",
+    "importance": 78,
+    "summary": "RT-2 把机器人动作表示为文本 token，与视觉语言预训练数据联合微调，使网页知识与视觉语言推理直接迁移到真实机器人控制。它展示了语义概念、常识与指令泛化可以涌现到动作输出，是 VLA 路线的里程碑。",
+    "attributes": [
+      "Google DeepMind",
+      "Robotics",
+      "Vision-Language-Action",
+      "Multimodal",
+      "Foundation Models"
+    ],
+    "themes": [
+      "embodied",
+      "multimodal",
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/2307.15818"
+  },
+  {
+    "name": "OpenVLA开源视觉语言动作模型",
+    "category": "product",
+    "appeared_on": "2024-06-13",
+    "importance": 73,
+    "summary": "OpenVLA 是约七十亿参数的开源视觉语言动作模型，融合 DINOv2、SigLIP 视觉编码与 Llama 2 语言主干，在近百多万条真实机器人示教上训练。它支持单模型多任务操作并可用 LoRA 适配新机器人，推动开放具身基础模型研究。",
+    "attributes": [
+      "Open Source",
+      "Robotics",
+      "Vision-Language-Action",
+      "Multimodal",
+      "Foundation Models"
+    ],
+    "themes": [
+      "embodied",
+      "foundation",
+      "multimodal"
+    ],
+    "source_url": "https://arxiv.org/abs/2406.09246"
+  },
+  {
+    "name": "Octo通用机器人策略模型",
+    "category": "product",
+    "appeared_on": "2024-05-20",
+    "importance": 68,
+    "summary": "Octo 是 UC Berkeley 等机构开源的通用机器人策略，基于 Transformer 与扩散动作头，在 Open X-Embodiment 的八十万条轨迹上多任务训练。它通过可插拔观测与动作 tokenizer 灵活适配新传感器、新机器人和新任务。",
+    "attributes": [
+      "Open Source",
+      "Robotics",
+      "Transformer",
+      "Diffusion Policy",
+      "Generalist Policy"
+    ],
+    "themes": [
+      "embodied",
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/2405.12213"
+  },
+  {
+    "name": "MuJoCo物理仿真引擎",
+    "category": "product",
+    "appeared_on": "2021-10-18",
+    "importance": 70,
+    "summary": "MuJoCo 是面向机器人、控制与强化学习的物理引擎，以优化的接触动力学、铰接体建模与稳定快速仿真著称。DeepMind 于 2021 年将其免费开放、2022 年开源后，它成为连续控制、机器人学习与灵巧操作研究最重要的仿真基础设施之一。",
+    "attributes": [
+      "Google DeepMind",
+      "Physics Simulation",
+      "Robotics",
+      "Open Source",
+      "Reinforcement Learning"
+    ],
+    "themes": [
+      "embodied",
+      "spatial"
+    ]
+  },
+  {
+    "name": "Habitat具身智能仿真平台",
+    "category": "product",
+    "appeared_on": "2019-04-02",
+    "importance": 66,
+    "summary": "Habitat 是 Meta AI 等推出的高性能具身智能仿真平台，提供照片级真实三维室内场景、传感器模拟、模块化任务与基准，可每秒渲染数千帧训练导航与重排智能体。它降低了具身任务研究对真实机器人和物理场地的依赖。",
+    "attributes": [
+      "Meta",
+      "Embodied AI",
+      "Simulation",
+      "Navigation",
+      "Benchmark",
+      "Open Source"
+    ],
+    "themes": [
+      "embodied",
+      "spatial",
+      "evaluation"
+    ],
+    "source_url": "https://arxiv.org/abs/1904.01201"
+  },
+  {
+    "name": "SayCan语言规划机器人",
+    "category": "product",
+    "appeared_on": "2022-04-04",
+    "importance": 72,
+    "summary": "SayCan 把大语言模型生成的任务步骤建议与机器人技能可行性打分相乘，让语言先验只选择当下环境可执行的技能，并逐步重新规划。它在真实厨房完成数百步长程指令，清晰展示了语言模型与具身行动的策略结合。",
+    "attributes": [
+      "Google",
+      "Robotics",
+      "Language Models",
+      "Planning",
+      "Embodied AI"
+    ],
+    "themes": [
+      "embodied",
+      "agents",
+      "reasoning"
+    ],
+    "source_url": "https://arxiv.org/abs/2204.01691"
+  },
+  {
+    "name": "PaLM-E具身多模态模型",
+    "category": "product",
+    "appeared_on": "2023-03-06",
+    "importance": 74,
+    "summary": "PaLM-E 是 Google 的具身多模态语言模型，把机器人传感器状态、视觉与其他连续观测编码为 token 与文本一起送入大模型，可完成移动操作规划、视觉问答与图像描述。它证明具身数据与多模态数据联合训练能产生正向迁移。",
+    "attributes": [
+      "Google",
+      "Embodied AI",
+      "Multimodal",
+      "Robotics",
+      "Foundation Models",
+      "Vision-Language"
+    ],
+    "themes": [
+      "embodied",
+      "multimodal",
+      "foundation",
+      "perception"
+    ],
+    "source_url": "https://arxiv.org/abs/2303.03378"
+  },
+  {
+    "name": "MMLU大规模多任务语言理解",
+    "category": "technology",
+    "appeared_on": "2020-09-07",
+    "importance": 82,
+    "summary": "MMLU 覆盖 STEM、人文、社会科学与专业领域共五十七个学科的选择题，以少样本设置测量语言模型的多任务知识与推理泛化。它长期是通用大模型的事实标准评测之一，也引发对数据污染和基准饱和的反思。",
+    "attributes": [
+      "Benchmark",
+      "Evaluation",
+      "Language Models",
+      "Knowledge",
+      "Few-shot"
+    ],
+    "themes": [
+      "evaluation",
+      "language"
+    ],
+    "source_url": "https://arxiv.org/abs/2009.03300"
+  },
+  {
+    "name": "BIG-bench大语言模型综合基准",
+    "category": "technology",
+    "appeared_on": "2022-06-09",
+    "importance": 73,
+    "summary": "Beyond the Imitation Game Benchmark 由数百名研究者共同贡献二百余项多样任务，系统探查大模型能力边界、社会偏见与局限。其 BIG-bench Hard 子集聚焦需要多步推理的困难任务，是协作式基准构建的代表。",
+    "attributes": [
+      "Benchmark",
+      "Evaluation",
+      "Language Models",
+      "Reasoning",
+      "Collaboration"
+    ],
+    "themes": [
+      "evaluation",
+      "language"
+    ],
+    "source_url": "https://arxiv.org/abs/2206.04615"
+  },
+  {
+    "name": "HELM整体语言模型评估",
+    "category": "technology",
+    "appeared_on": "2022-11-16",
+    "importance": 72,
+    "summary": "Holistic Evaluation of Language Models 在准确率之外系统测量鲁棒性、校准、公平性、偏见、毒性、效率与隐私等多维指标，覆盖多场景并统一比较众多模型。它发布了开放评测框架与结果，倡导透明可复现的整体评估。",
+    "attributes": [
+      "Benchmark",
+      "Evaluation",
+      "Language Models",
+      "Stanford",
+      "Open Source"
+    ],
+    "themes": [
+      "evaluation",
+      "language"
+    ],
+    "source_url": "https://arxiv.org/abs/2211.09110"
+  },
+  {
+    "name": "HumanEval代码生成评测",
+    "category": "technology",
+    "appeared_on": "2021-07-07",
+    "importance": 80,
+    "summary": "OpenAI 在 Codex 论文中提出的代码评测包含一百六十四个手写 Python 函数题，以隐藏单元测试和 pass@k 衡量功能正确性。它取代单纯文本相似度，成为代码大模型与编程助手最经典的执行式基准之一。",
+    "attributes": [
+      "Benchmark",
+      "Evaluation",
+      "Code Generation",
+      "OpenAI",
+      "Coding"
+    ],
+    "themes": [
+      "evaluation",
+      "coding"
+    ],
+    "source_url": "https://arxiv.org/abs/2107.03374"
+  },
+  {
+    "name": "TruthfulQA真实性问答基准",
+    "category": "technology",
+    "appeared_on": "2021-09-08",
+    "importance": 70,
+    "summary": "TruthfulQA 设计八百一十七个跨三十八个主题的问题，刻意诱发人类常见的误解、阴谋论与虚假陈述，同时测量真实性与信息量。它揭示模型规模增大并不自动带来真实性，是幻觉与校准研究的重要基准。",
+    "attributes": [
+      "Benchmark",
+      "Evaluation",
+      "Truthfulness",
+      "Language Models",
+      "Safety"
+    ],
+    "themes": [
+      "evaluation",
+      "language"
+    ],
+    "source_url": "https://arxiv.org/abs/2109.07958"
+  },
+  {
+    "name": "HarmBench有害行为基准",
+    "category": "technology",
+    "appeared_on": "2024-02-06",
+    "importance": 67,
+    "summary": "HarmBench 是面向大模型与多模态模型的标准化红队评测框架，覆盖数百种有害行为、多种攻击方法与防御手段，并以统一分类器评估攻击成功率。它提升了越狱与安全对齐研究的可比性和可复现性。",
+    "attributes": [
+      "Benchmark",
+      "Evaluation",
+      "Safety",
+      "Red Teaming",
+      "Multimodal"
+    ],
+    "themes": [
+      "evaluation"
+    ],
+    "source_url": "https://arxiv.org/abs/2402.04249"
+  },
+  {
+    "name": "JailbreakBench越狱基准",
+    "category": "technology",
+    "appeared_on": "2024-03-28",
+    "importance": 65,
+    "summary": "JailbreakBench 为语言模型越狱鲁棒性建立开放、可复现的基准：包含一百种有害行为、标准化攻击实现、对抗提示数据集、统一裁判与排行榜。它为比较不同红队攻击与防御提供了公共实验底座。",
+    "attributes": [
+      "Benchmark",
+      "Evaluation",
+      "Safety",
+      "Jailbreak",
+      "Robustness"
+    ],
+    "themes": [
+      "evaluation"
+    ],
+    "source_url": "https://arxiv.org/abs/2404.01318"
+  },
+  {
+    "name": "AgentBench智能体基准",
+    "category": "technology",
+    "appeared_on": "2023-08-07",
+    "importance": 72,
+    "summary": "AgentBench 把大语言模型作为智能体，在操作系统、数据库、代码、网页、知识图谱与游戏等八个交互环境中评测持续决策与任务完成。它揭示了闭源商业模型与开源模型作为智能体的显著差距及训练改进空间。",
+    "attributes": [
+      "Benchmark",
+      "Evaluation",
+      "Agents",
+      "Tool Use",
+      "Multi-Environment"
+    ],
+    "themes": [
+      "evaluation",
+      "agents"
+    ],
+    "source_url": "https://arxiv.org/abs/2308.03688"
+  },
+  {
+    "name": "WebArena真实网页环境基准",
+    "category": "technology",
+    "appeared_on": "2023-07-25",
+    "importance": 70,
+    "summary": "WebArena 构建可自托管的真实网站与工具环境，让网页智能体执行购物、论坛、软件开发和地图等长程任务，并以功能正确性验证结果。它兼顾真实感与可复现性，是评估浏览器与计算机使用智能体的重要基准。",
+    "attributes": [
+      "Benchmark",
+      "Evaluation",
+      "Agents",
+      "Web",
+      "Computer Use"
+    ],
+    "themes": [
+      "evaluation",
+      "agents"
+    ],
+    "source_url": "https://arxiv.org/abs/2307.13854"
+  },
+  {
+    "name": "Tau-bench工具智能体基准",
+    "category": "technology",
+    "appeared_on": "2024-06-17",
+    "importance": 68,
+    "summary": "Tau-bench 在零售与航空等真实业务场景中评估工具—智能体—用户的多轮交互，不仅检查任务结果，还要求遵守公司政策、正确处理异常并可靠重复。它强调工具使用的规则合规性与 pass^k 一致性，是智能体可靠性的代表基准。",
+    "attributes": [
+      "Benchmark",
+      "Evaluation",
+      "Agents",
+      "Tool Use",
+      "Reliability"
+    ],
+    "themes": [
+      "evaluation",
+      "agents",
+      "skills"
+    ],
+    "source_url": "https://arxiv.org/abs/2406.12045"
+  },
+  {
+    "name": "LongBench长文本理解基准",
+    "category": "technology",
+    "appeared_on": "2023-08-28",
+    "importance": 68,
+    "summary": "LongBench 是首个中英双语多任务长上下文基准，覆盖单文档问答、多文档问答、摘要、检索、代码与少样本学习等任务，平均输入从数千到数万词。它揭示长上下文模型在真实长输入上的能力不均衡，推动长文本评测发展。",
+    "attributes": [
+      "Benchmark",
+      "Evaluation",
+      "Long Context",
+      "Bilingual",
+      "Language Models"
+    ],
+    "themes": [
+      "evaluation",
+      "language",
+      "knowledge"
+    ],
+    "source_url": "https://arxiv.org/abs/2308.14508"
+  },
+  {
+    "name": "RAGAS检索增强生成评估框架",
+    "category": "technology",
+    "appeared_on": "2023-09-26",
+    "importance": 69,
+    "summary": "RAGAS 面向检索增强生成管线，提出忠实度、回答相关性、上下文相关性、上下文精确率与召回率等指标，并支持自动合成测试集。它可在缺少人工标注时系统诊断检索与生成两阶段的质量，是 RAG 评估的常用开源工具。",
+    "attributes": [
+      "Evaluation",
+      "RAG",
+      "Metrics",
+      "Open Source"
+    ],
+    "themes": [
+      "evaluation",
+      "knowledge"
+    ],
+    "source_url": "https://arxiv.org/abs/2309.15217"
+  },
+  {
+    "name": "Red Teaming红队测试",
+    "category": "concept",
+    "appeared_on": "2022-02-07",
+    "importance": 72,
+    "summary": "红队测试通过模拟攻击者、对抗性用户或自动生成模型，系统探查语言模型的有害输出、越狱、偏见与安全边界。它从安全工程引入生成式 AI 生命周期，成为模型发布、护栏设计与持续监控的重要环节。",
+    "attributes": [
+      "Safety",
+      "Evaluation",
+      "Adversarial Testing",
+      "Alignment"
+    ],
+    "themes": [
+      "evaluation"
+    ],
+    "source_url": "https://arxiv.org/abs/2202.03286"
+  },
+  {
+    "name": "EU AI Act欧盟人工智能法案",
+    "category": "concept",
+    "appeared_on": "2024-03-13",
+    "importance": 72,
+    "summary": "欧盟人工智能法案建立基于风险分级的横向监管框架，禁止不可接受风险的用途，并对高风险系统、通用人工智能模型与透明度提出分层义务。它是全球首部全面监管 AI 的成文法，深刻影响企业产品合规、模型治理与市场准入。",
+    "attributes": [
+      "Governance",
+      "Regulation",
+      "Safety",
+      "Europe",
+      "Compliance"
+    ],
+    "themes": [
+      "evaluation",
+      "industry"
+    ]
+  },
+  {
+    "name": "NIST AI RMF人工智能风险管理框架",
+    "category": "concept",
+    "appeared_on": "2023-01-26",
+    "importance": 68,
+    "summary": "美国国家标准与技术研究院发布的 AI 风险管理框架，以 govern、map、measure、manage 四职能帮助组织把风险管理嵌入 AI 全生命周期，并定义可信赖 AI 的效度、安全、公平与问责等特征。它被广泛用作企业治理与生成式 AI 风险实践的共同语言。",
+    "attributes": [
+      "Governance",
+      "Risk Management",
+      "Safety",
+      "USA",
+      "Standards"
+    ],
+    "themes": [
+      "evaluation",
+      "industry"
+    ]
+  },
+  {
+    "name": "Model Cards模型卡",
+    "category": "technology",
+    "appeared_on": "2018-10-05",
+    "importance": 67,
+    "summary": "Model Cards 是随机器学习模型发布的标准化文档，说明预期用途、适用与不适用场景、性能指标、评估数据、伦理考量与维护信息。它把模型透明度与问责带入实际发布流程，是算法治理、采购审查与模型注册的基础工具。",
+    "attributes": [
+      "Documentation",
+      "Transparency",
+      "Evaluation",
+      "Governance",
+      "Standards"
+    ],
+    "themes": [
+      "evaluation"
+    ],
+    "source_url": "https://arxiv.org/abs/1810.03993"
+  },
+  {
+    "name": "Datasheets for Datasets数据表",
+    "category": "technology",
+    "appeared_on": "2018-03-23",
+    "importance": 65,
+    "summary": "Datasheets for Datasets 为训练与评测数据集提出结构化说明书，记录采集动机、组成、标注流程、推荐用途、分布、维护与隐私考虑。它把数据来源与偏差从隐含假设变成可审计文档，是负责任 AI 与数据治理的基础实践。",
+    "attributes": [
+      "Documentation",
+      "Datasets",
+      "Transparency",
+      "Governance"
+    ],
+    "themes": [
+      "evaluation"
+    ],
+    "source_url": "https://arxiv.org/abs/1803.09010"
+  },
+  {
+    "name": "Llama Guard安全审核模型",
+    "category": "product",
+    "appeared_on": "2023-12-12",
+    "importance": 68,
+    "summary": "Llama Guard 是 Meta 基于指令微调 Llama 2 构建的安全审核模型，可对用户输入与助手输出按风险分类法判别并标记有害内容，并允许开发者自定义策略。它把安全护栏做成可部署的轻量模型，后续版本扩展到多模态与多语言。",
+    "attributes": [
+      "Meta",
+      "Safety",
+      "Guardrails",
+      "Language Models",
+      "Open Weights",
+      "Multimodal"
+    ],
+    "themes": [
+      "evaluation",
+      "foundation"
+    ],
+    "source_url": "https://arxiv.org/abs/2312.06674"
+  }
+]

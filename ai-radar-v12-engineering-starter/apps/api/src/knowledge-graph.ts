@@ -2,6 +2,10 @@ import {
   DEFAULT_SKILL_ID, aiProviderInfo, generateKeywordProfile, isCanonicalDisplayName, normalizeDisplayName, parseGuidance, validateSkillInput,
   type KnowledgeAiConfig, type KnowledgeSkill,
 } from './knowledge-ai.ts';
+import {
+  parseThemeIds, sortThemeIds, suggestThemes,
+  type KnowledgeThemeDimensionId, type KnowledgeThemeId,
+} from './knowledge-themes.ts';
 
 export const KG_CATEGORIES = ['concept', 'technology', 'product'] as const;
 export type KnowledgeCategory = (typeof KG_CATEGORIES)[number];
@@ -12,8 +16,13 @@ type EntryRow = {
 };
 type AttributeRow = { id: string; name: string; name_key: string };
 type LinkRow = { entry_id: string; attribute_id: string };
-export type KnowledgeEntry = EntryRow & { attributes: string[] };
+type ThemeLinkRow = { entry_id: string; theme_id: KnowledgeThemeId };
+export type KnowledgeEntry = EntryRow & { attributes: string[]; themes: KnowledgeThemeId[] };
 export type KnowledgeAttribute = { id: string; name: string; key: string; count: number };
+export type KnowledgeTheme = {
+  id: KnowledgeThemeId; name: string; en: string; description: string;
+  dimension: KnowledgeThemeDimensionId; position: number; count: number;
+};
 
 type NormalizedEntry = {
   name: string; category: KnowledgeCategory; appeared_on: string; summary: string; importance: number;
@@ -109,10 +118,11 @@ async function readJson(request: Request) {
 }
 
 async function readEntries(db: D1Database): Promise<KnowledgeEntry[]> {
-  const [entries, attributes, links] = await Promise.all([
+  const [entries, attributes, links, themeLinks] = await Promise.all([
     db.prepare('SELECT id, name, category, appeared_on, summary, importance, created_at, updated_at FROM kg_entries ORDER BY appeared_on ASC, created_at ASC, id ASC').all<EntryRow>(),
     db.prepare('SELECT id, name, name_key FROM kg_attributes ORDER BY name COLLATE NOCASE ASC').all<AttributeRow>(),
     db.prepare('SELECT entry_id, attribute_id FROM kg_entry_attributes').all<LinkRow>(),
+    db.prepare('SELECT et.entry_id, et.theme_id FROM kg_entry_themes et JOIN kg_themes t ON t.id = et.theme_id ORDER BY t.position ASC').all<ThemeLinkRow>(),
   ]);
   const names = new Map(attributes.results.map(row => [row.id, row.name]));
   const byEntry = new Map<string, string[]>();
@@ -122,21 +132,51 @@ async function readEntries(db: D1Database): Promise<KnowledgeEntry[]> {
     const list = byEntry.get(link.entry_id);
     if (list) list.push(name); else byEntry.set(link.entry_id, [name]);
   }
+  const themesByEntry = new Map<string, KnowledgeThemeId[]>();
+  for (const link of themeLinks.results) {
+    const list = themesByEntry.get(link.entry_id);
+    if (list) list.push(link.theme_id); else themesByEntry.set(link.entry_id, [link.theme_id]);
+  }
   return entries.results.map(row => ({
     ...row,
     attributes: (byEntry.get(row.id) ?? []).sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' })),
+    themes: sortThemeIds(themesByEntry.get(row.id) ?? []),
   }));
 }
 
 async function readEntry(db: D1Database, id: string): Promise<KnowledgeEntry | null> {
   const row = await db.prepare('SELECT id, name, category, appeared_on, summary, importance, created_at, updated_at FROM kg_entries WHERE id = ?').bind(id).first<EntryRow>();
   if (!row) return null;
-  const links = await db.prepare(`
-    SELECT a.name FROM kg_entry_attributes ea
-    JOIN kg_attributes a ON a.id = ea.attribute_id
-    WHERE ea.entry_id = ? ORDER BY a.name COLLATE NOCASE ASC
-  `).bind(id).all<{ name: string }>();
-  return { ...row, attributes: links.results.map(item => item.name) };
+  const [links, themes] = await Promise.all([
+    db.prepare(`
+      SELECT a.name FROM kg_entry_attributes ea
+      JOIN kg_attributes a ON a.id = ea.attribute_id
+      WHERE ea.entry_id = ? ORDER BY a.name COLLATE NOCASE ASC
+    `).bind(id).all<{ name: string }>(),
+    db.prepare(`
+      SELECT t.id FROM kg_entry_themes et
+      JOIN kg_themes t ON t.id = et.theme_id
+      WHERE et.entry_id = ? ORDER BY t.position ASC
+    `).bind(id).all<{ id: KnowledgeThemeId }>(),
+  ]);
+  return { ...row, attributes: links.results.map(item => item.name), themes: themes.results.map(item => item.id) };
+}
+
+async function listThemes(db: D1Database): Promise<KnowledgeTheme[]> {
+  const result = await db.prepare(`
+    SELECT t.id, t.name, t.en, t.description, t.dimension, t.position, COUNT(et.entry_id) AS count
+    FROM kg_themes t LEFT JOIN kg_entry_themes et ON et.theme_id = t.id
+    GROUP BY t.id, t.name, t.en, t.description, t.dimension, t.position
+    ORDER BY t.position ASC
+  `).all<KnowledgeTheme>();
+  return result.results.map(row => ({ ...row, count: Number(row.count) }));
+}
+
+async function replaceEntryThemes(db: D1Database, entryId: string, themes: readonly KnowledgeThemeId[]) {
+  return [
+    db.prepare('DELETE FROM kg_entry_themes WHERE entry_id = ?').bind(entryId),
+    ...themes.map(theme => db.prepare('INSERT OR IGNORE INTO kg_entry_themes (entry_id, theme_id) VALUES (?, ?)').bind(entryId, theme)),
+  ];
 }
 
 type SkillRow = { id: string; name: string; description: string; instructions: string; guidance_json: string; version: number; created_at: string; updated_at: string };
@@ -257,10 +297,20 @@ export async function serveKnowledgeGraph(
       const keys = new Set(item.attributes.map(attributeKey));
       return wanted.every(key => keys.has(key));
     });
+    const themeParams = url.searchParams.getAll('theme');
+    if (themeParams.length) {
+      const wantedThemes = parseThemeIds(themeParams);
+      if (!wantedThemes) return json({ error: 'invalid_theme' }, 400);
+      // Repeating ?theme= is a union (OR): useful for “知识 or 技能”. A single theme is an exact membership filter.
+      items = items.filter(item => wantedThemes.some(theme => item.themes.includes(theme)));
+    }
     const q = normalizeSpace(url.searchParams.get('q') ?? '').toLowerCase();
     if (q) items = items.filter(item => `${item.name} ${item.summary} ${item.attributes.join(' ')}`.toLowerCase().includes(q));
     return json({ items });
   }
+
+  if (path === base + '/themes' && request.method === 'GET')
+    return json({ items: await listThemes(db) });
 
   if (path === base + '/attributes' && request.method === 'GET')
     return json({ items: await listAttributes(db) });
@@ -332,7 +382,13 @@ export async function serveKnowledgeGraph(
     const parsed = await parseEntry(raw);
     if (!parsed.ok) return json({ error: parsed.error }, 400);
     const value = parsed.value;
+    let explicitThemes: KnowledgeThemeId[] | null = null;
+    if (raw.themes !== undefined) {
+      explicitThemes = parseThemeIds(raw.themes);
+      if (!explicitThemes) return json({ error: 'invalid_themes' }, 400);
+    }
     if (await nameTaken(db, value.name)) return json({ error: 'name_conflict' }, 409);
+    const themes = explicitThemes ?? suggestThemes({ name: value.name, category: value.category, attributes: value.attributes.map(attribute => attribute.name) });
     const now = new Date().toISOString();
     const id = crypto.randomUUID();
     await db.batch([
@@ -340,6 +396,7 @@ export async function serveKnowledgeGraph(
       db.prepare('INSERT INTO kg_entries (id, name, category, appeared_on, summary, importance, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
         .bind(id, value.name, value.category, value.appeared_on, value.summary, value.importance, now, now),
       ...value.attributes.map(attribute => db.prepare('INSERT OR IGNORE INTO kg_entry_attributes (entry_id, attribute_id) VALUES (?, ?)').bind(id, attribute.id)),
+      ...themes.map(theme => db.prepare('INSERT OR IGNORE INTO kg_entry_themes (entry_id, theme_id) VALUES (?, ?)').bind(id, theme)),
     ]);
     return json({ item: await readEntry(db, id) }, 201);
   }
@@ -359,6 +416,11 @@ export async function serveKnowledgeGraph(
       if (!raw) return json({ error: 'invalid_json' }, 400);
       const parsed = await parseEntry(raw);
       if (!parsed.ok) return json({ error: parsed.error }, 400);
+      let explicitThemes: KnowledgeThemeId[] | null = null;
+      if (raw.themes !== undefined) {
+        explicitThemes = parseThemeIds(raw.themes);
+        if (!explicitThemes) return json({ error: 'invalid_themes' }, 400);
+      }
       if (!await db.prepare('SELECT id FROM kg_entries WHERE id = ?').bind(id).first()) return json({ error: 'not_found' }, 404);
       const value = parsed.value;
       if (await nameTaken(db, value.name, id)) return json({ error: 'name_conflict' }, 409);
@@ -369,6 +431,8 @@ export async function serveKnowledgeGraph(
           .bind(value.name, value.category, value.appeared_on, value.summary, value.importance, now, id),
         db.prepare('DELETE FROM kg_entry_attributes WHERE entry_id = ?').bind(id),
         ...value.attributes.map(attribute => db.prepare('INSERT OR IGNORE INTO kg_entry_attributes (entry_id, attribute_id) VALUES (?, ?)').bind(id, attribute.id)),
+        // Omitting themes preserves editorial memberships; sending an explicit list replaces the many-to-many set.
+        ...(explicitThemes === null ? [] : await replaceEntryThemes(db, id, explicitThemes)),
         cleanupOrphans(db),
       ]);
       return json({ item: await readEntry(db, id) });
@@ -378,6 +442,7 @@ export async function serveKnowledgeGraph(
       if (!(await isAdmin(request, secret, matches))) return unauthorized();
       if (!await db.prepare('SELECT id FROM kg_entries WHERE id = ?').bind(id).first()) return json({ error: 'not_found' }, 404);
       await db.batch([
+        db.prepare('DELETE FROM kg_entry_themes WHERE entry_id = ?').bind(id),
         db.prepare('DELETE FROM kg_entry_attributes WHERE entry_id = ?').bind(id),
         db.prepare('DELETE FROM kg_entries WHERE id = ?').bind(id),
         cleanupOrphans(db),
